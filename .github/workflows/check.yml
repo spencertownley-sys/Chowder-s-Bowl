@@ -1,0 +1,35 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax, relative paths, offline list, sprite names, rules tests
+        run: node tools/check.mjs
+      - name: Install a browser for the robot playtest
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+      - name: Robot plays the whole game on a phone-sized screen
+        run: |
+          mkdir -p site/Chowder-s-Bowl
+          cp -r index.html manifest.webmanifest sw.js src assets icons site/Chowder-s-Bowl/
+          (cd site && python3 -m http.server 8765 --bind 127.0.0.1 &)
+          sleep 2
+          node tools/playtest.js http://localhost:8765/Chowder-s-Bowl/ --speed 3 --out playtest-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playtest-screenshots
+          path: playtest-shots
+          retention-days: 7
