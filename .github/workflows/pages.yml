@@ -1,10 +1,11 @@
 # Publishes the repository as a static site on GitHub Pages.
 # Everything is served from the /Chowder-s-Bowl/ subpath, so all links in the site are relative.
+# The repository's github-pages environment only accepts deployments from main.
 name: Publish to GitHub Pages
 
 on:
   push:
-    branches: [main, claude/festive-feynman-4uzm90]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
