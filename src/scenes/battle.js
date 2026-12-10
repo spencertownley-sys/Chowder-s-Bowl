@@ -19,6 +19,13 @@ const WAVES = [
       [5.6, 'runner', -0.7], [6.2, 'runner', 0], [7.0, 'runner', 0.4], [7.6, 'runner', -0.4], [8.6, 'runner', 0.1]] },
 ];
 
+const BITE_SHARE = 0.04;   // a bite carries off this share of the treats (at least 4); beat the squirrel to get them back
+const HOSE_SECS = 6;       // seconds of water in one hose pickup
+const HOSE_HURT = 4;       // hits per second on anything in the stream
+const BARK_HURT = 3;       // what the big bark does to everything on the field
+
+const reach = (e) => e.r || 0.13;
+
 export class BattleScene {
   constructor(game, dir, stage) {
     this.game = game; this.dir = dir; this.stage = stage || 'battle1';
@@ -34,6 +41,8 @@ export class BattleScene {
     this.stick = null; this.shake = 0; this.counterPop = 0;
     this.msg = null;
     this.usedFire = false; this.usedMove = false;
+    this.backdrop = 'arena'; this.nextStage = 'run3';
+    this.bark = 0; this.barkMax = 0;   // the big bark is switched on by the boss fight
     this.allowPause = true;
     this.layout();
     music('battle');
@@ -46,6 +55,7 @@ export class BattleScene {
       fire: { x: W - 62 - r, y: H - 62 - b, r: 38 },
       punch: { x: W - 150 - r, y: H - 44 - b, r: 28 },
       jump: { x: W - 52 - r, y: H - 150 - b, r: 28 },
+      bark: { x: W - 134 - r, y: H - 124 - b, r: 24 },
     };
     this.horizon = H * 0.42;
     this.near = H - 24;
@@ -71,6 +81,7 @@ export class BattleScene {
     if (inCircle(p, b.fire.x, b.fire.y, b.fire.r + 10)) { this.firePointer = p.id; this.fireHeld = true; return; }
     if (inCircle(p, b.punch.x, b.punch.y, b.punch.r + 10)) { this.punch(); return; }
     if (inCircle(p, b.jump.x, b.jump.y, b.jump.r + 10)) { this.jump(); return; }
+    if (this.barkMax && inCircle(p, b.bark.x, b.bark.y, b.bark.r + 8)) { this.bigBark(); return; }
     if (p.x < view.W * 0.6 && !this.stick) this.stick = { id: p.id, ox: p.x, oy: p.y, x: p.x };
   }
 
@@ -85,6 +96,7 @@ export class BattleScene {
     if (!isDown) return;
     if (code === 'KeyX' || code === 'KeyK') this.punch();
     if (code === 'ArrowUp' || code === 'KeyW') this.jump();
+    if (code === 'KeyB') this.bigBark();
   }
 
   get canAct() { return this.c.dazed <= 0 && this.won < 0 && this.intro >= 1; }
@@ -101,6 +113,33 @@ export class BattleScene {
     if (!this.canAct || c.air) return;
     c.air = true; c.jump = 0; c.punch = -1;
     sfx('jump');
+  }
+
+  // Beating squirrels fills the bark. One tap and everything on the field gets the full woof.
+  bigBark() {
+    if (!this.barkMax || this.bark < this.barkMax || !this.canAct) return;
+    this.bark = 0; this.barkWave = 0; this.shake = 0.35;
+    sfx('bark'); sfx('boom');
+    for (const a of this.acorns) a.gone = true;
+    for (const e of this.enemies.slice()) if (!e.dead) this.hurt(e, BARK_HURT);
+    this.bark = 0;
+  }
+
+  // The garden hose: hold FIRE for a steady stream straight ahead. It soaks, shoves and stops acorns.
+  hose(dt) {
+    const sp = this.special, c = this.c;
+    this.hoseOn = true; this.usedFire = true;
+    sp.n -= dt;
+    this.hoseTick = (this.hoseTick || 0) + dt;
+    if (this.hoseTick > 0.11) { this.hoseTick = 0; sfx('hose'); }
+    for (const e of this.enemies) {
+      if (e.dead || Math.abs(e.x - c.x) > 0.08 + reach(e)) continue;
+      e.soak = (e.soak || 0) + dt * HOSE_HURT;
+      if (!e.heavy) e.z = Math.min(1, e.z + 0.3 * dt);
+      if (e.soak >= 1) { e.soak -= 1; this.hurt(e, 1); }
+    }
+    for (const a of this.acorns) if (Math.abs(a.x - c.x) < 0.16) a.gone = true;
+    if (sp.n <= 0) this.special = null;
   }
 
   fire() {
@@ -148,23 +187,8 @@ export class BattleScene {
     for (const p of this.parts) { p.t += dt; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
     this.parts = this.parts.filter((p) => p.t < p.life);
 
-    // Waves of squirrels come over the fence.
-    if (this.won < 0) {
-      if (this.between > 0) {
-        this.between -= dt;
-        if (this.between <= 0) {
-          this.wave++;
-          if (this.wave >= WAVES.length) { this.won = 0; this.say('The squirrels scatter! But why are they guarding a bowl thief?', 4); sfx('win'); this.dir.checkpoint('run3'); } else { this.waveT = 0; this.pending = WAVES[this.wave].spawns.slice(); this.say(WAVES[this.wave].say, 3.4); }
-        }
-      } else {
-        this.waveT += dt;
-        while (this.pending.length && this.pending[0][0] <= this.waveT) { const s = this.pending.shift(); this.spawn(s[1], s[2]); }
-        if (!this.pending.length && this.enemies.every((e) => e.dead)) this.between = 1.6;
-      }
-    } else {
-      this.won += dt;
-      if (this.won > 3.4 && !this.left) { this.left = true; this.dir.go('run3'); }
-    }
+    if (this.barkWave !== undefined) { this.barkWave += dt; if (this.barkWave > 0.6) this.barkWave = undefined; }
+    this.updateWaves(dt);
 
     // Chowder.
     if (c.hitT > 0) c.hitT -= dt;
@@ -181,19 +205,21 @@ export class BattleScene {
       c.jump += dt;
       if (c.jump >= 0.66) {
         c.air = false; c.jump = -1; this.shake = 0.12; sfx('land');
-        for (const e of this.enemies) if (!e.dead && e.z < 0.24 && Math.abs(e.x - c.x) < 0.24) this.hurt(e, 9, true);
+        for (const e of this.enemies.slice()) if (!e.dead && e.z < 0.24 && Math.abs(e.x - c.x) < 0.11 + reach(e)) this.hurt(e, 9, true);
       }
     }
     if (c.punch >= 0) {
       c.punch += dt;
       if (!c.punched && c.punch > 0.09) {
         c.punched = true;
-        for (const e of this.enemies) if (!e.dead && e.z < 0.3 && Math.abs(e.x - c.x) < 0.27) { this.hurt(e, 2); e.z += 0.22; }
+        for (const e of this.enemies.slice()) if (!e.dead && e.z < 0.3 && Math.abs(e.x - c.x) < 0.14 + reach(e)) { this.hurt(e, 2); if (!e.heavy) e.z += 0.22; }
       }
       if (c.punch > 0.3) c.punch = -1;
     }
     this.fireCool -= dt;
-    if ((this.fireHeld || keys.has('Space')) && this.fireCool <= 0 && this.canAct) this.fire();
+    const firing = (this.fireHeld || keys.has('Space')) && this.canAct;
+    this.hoseOn = false;
+    if (this.special && this.special.type === 'hose') { if (firing) this.hose(dt); } else if (firing && this.fireCool <= 0) this.fire();
     if (this.ammo < 2) { this.regen += dt; if (this.regen > 1.4) { this.regen = 0; this.ammo++; } } else this.regen = 0;
 
     this.updateEnemies(dt);
@@ -202,11 +228,38 @@ export class BattleScene {
     // Weapon pickups slide toward Chowder and wait for him.
     for (const d of this.drops) {
       d.z = Math.max(0.08, d.z - 0.32 * dt);
-      if (d.z <= 0.08) { d.wait += dt; if (Math.abs(d.x - c.x) < 0.2) { d.gone = true; this.special = { type: d.kind, n: 3 }; sfx('fetch'); this.pops.push({ words: d.kind === 'chicken' ? 'Squeaky chicken x3!' : 'Bone-a-rang x3!', x: d.x, z: 0.1, t: 0 }); } }
-      if (d.wait > 7) d.gone = true;
+      if (d.z <= 0.08) {
+        d.wait += dt;
+        if (Math.abs(d.x - c.x) < 0.2) {
+          d.gone = true; sfx('fetch');
+          this.special = { type: d.kind, n: d.kind === 'hose' ? HOSE_SECS : 3 };
+          this.pops.push({ words: d.kind === 'hose' ? 'Garden hose! Hold FIRE.' : d.kind === 'chicken' ? 'Squeaky chicken x3!' : 'Bone-a-rang x3!', x: d.x, z: 0.1, t: 0 });
+        }
+      }
+      if (d.wait > (d.kind === 'hose' ? 14 : 7)) d.gone = true;
     }
     this.drops = this.drops.filter((d) => !d.gone);
     this.enemies = this.enemies.filter((e) => !(e.dead && e.deadT > 0.8));
+  }
+
+  // Waves of squirrels come over the fence.
+  updateWaves(dt) {
+    if (this.won < 0) {
+      if (this.between > 0) {
+        this.between -= dt;
+        if (this.between <= 0) {
+          this.wave++;
+          if (this.wave >= WAVES.length) { this.won = 0; this.say('The squirrels scatter! But why are they guarding a bowl thief?', 4); sfx('win'); this.dir.checkpoint(this.nextStage); } else { this.waveT = 0; this.pending = WAVES[this.wave].spawns.slice(); this.say(WAVES[this.wave].say, 3.4); }
+        }
+      } else {
+        this.waveT += dt;
+        while (this.pending.length && this.pending[0][0] <= this.waveT) { const s = this.pending.shift(); this.spawn(s[1], s[2]); }
+        if (!this.pending.length && this.enemies.every((e) => e.dead)) this.between = 1.6;
+      }
+    } else {
+      this.won += dt;
+      if (this.won > 3.4 && !this.left) { this.left = true; this.dir.go(this.nextStage); }
+    }
   }
 
   spawn(type, x) {
@@ -221,8 +274,9 @@ export class BattleScene {
 
   updateEnemies(dt) {
     const c = this.c;
-    for (const e of this.enemies) {
+    for (const e of this.enemies.slice()) {
       e.t += dt;
+      if (e.custom) { this.updateCustom(e, dt); continue; }
       if (e.dead) { e.deadT += dt; e.z += 0.5 * dt; continue; }
       if (e.hitT > 0) { e.hitT -= dt; continue; }
       if (e.hop > 0) e.hop -= dt;
@@ -265,7 +319,7 @@ export class BattleScene {
   }
 
   bite(e) {
-    const took = this.ouch(4, true);
+    const took = this.ouch(Math.max(4, Math.round(this.game.treats * BITE_SHARE)), true);
     e.state = 'out'; e.carry = took;
   }
 
@@ -284,6 +338,8 @@ export class BattleScene {
   }
 
   hurt(e, dmg, squash) {
+    if (this.barkMax) this.bark = Math.min(this.barkMax, this.bark + 1);
+    if (e.custom) { this.hurtCustom(e, dmg, squash); return; }
     e.hp -= dmg;
     e.hitT = 0.22;
     sfx(squash ? 'stomp' : 'hit');
@@ -313,7 +369,7 @@ export class BattleScene {
         b.x += b.vx * dt; b.z += b.vz * dt;
         let hit = false;
         for (const e of this.enemies) {
-          if (e.dead || Math.abs(e.z - b.z) > 0.06 || Math.abs(e.x - b.x) > 0.13) continue;
+          if (e.dead || Math.abs(e.z - b.z) > (e.zr || 0.06) || Math.abs(e.x - b.x) > reach(e)) continue;
           this.hurt(e, 1); hit = true; break;
         }
         if (hit || b.z >= 1) {
@@ -326,7 +382,7 @@ export class BattleScene {
         if (b.z >= 1) { b.out = false; b.hit.clear(); }
         if (!b.out && b.z <= 0.08) b.gone = true;
         for (const e of this.enemies) {
-          if (e.dead || b.hit.has(e) || Math.abs(e.z - b.z) > 0.07 || Math.abs(e.x - b.x) > 0.18) continue;
+          if (e.dead || b.hit.has(e) || Math.abs(e.z - b.z) > 0.07 || Math.abs(e.x - b.x) > 0.05 + reach(e)) continue;
           b.hit.add(e); this.hurt(e, 1);
         }
       } else {
@@ -335,7 +391,7 @@ export class BattleScene {
         if (b.t >= 1) {
           b.gone = true; sfx('boom'); this.shake = 0.3;
           this.boom = { x: b.x, z: b.z, t: 0 };
-          for (const e of this.enemies) if (!e.dead && Math.abs(e.x - b.x) < 0.45 && Math.abs(e.z - b.z) < 0.3) this.hurt(e, 2);
+          for (const e of this.enemies.slice()) if (!e.dead && Math.abs(e.x - b.x) < 0.45 && Math.abs(e.z - b.z) < 0.3) this.hurt(e, 2);
         }
       }
     }
@@ -354,8 +410,9 @@ export class BattleScene {
       ctx.translate(W / 2, 0); ctx.scale(Math.max(0.001, k), 1); ctx.translate(-W / 2, 0);
     }
     if (this.shake > 0) ctx.translate((Math.random() - 0.5) * 30 * this.shake, (Math.random() - 0.5) * 20 * this.shake);
-    ctx.drawImage(picture('arena'), W / 2 - this.imgW / 2, this.horizon - this.imgH / 2, this.imgW, this.imgH);
+    ctx.drawImage(picture(this.backdrop), W / 2 - this.imgW / 2, this.horizon - this.imgH / 2, this.imgW, this.imgH);
     ctx.fillStyle = 'rgba(251,245,230,0.12)'; ctx.fillRect(0, 0, W, H);
+    this.drawGround(ctx);
 
     const list = [];
     for (const e of this.enemies) list.push({ z: e.z, e });
@@ -368,7 +425,7 @@ export class BattleScene {
       else if (it.d) {
         const p = this.proj(it.d.x, it.d.z);
         this.glow(ctx, p.x, p.y - 22 * p.s, 34 * p.s);
-        draw(ctx, it.d.kind === 'chicken' ? 'chicken' : 't_rang', p.x, p.y - 12 * p.s + Math.sin(this.t * 6) * 3, 34 * p.s, { ay: 0.5 });
+        draw(ctx, it.d.kind === 'chicken' ? 'chicken' : it.d.kind === 'hose' ? 'hose' : 't_rang', p.x, p.y - 12 * p.s + Math.sin(this.t * 6) * 3, 34 * p.s, { ay: 0.5 });
       } else if (it.a) {
         const p = this.proj(it.a.x, it.a.z);
         this.shadow(ctx, p.x, p.y, 12 * p.s);
@@ -382,7 +439,14 @@ export class BattleScene {
       text(ctx, 'SQUEAK!', p.x, p.y - 40 - k * 20, { size: 30, color: RED, alpha: 1 - k });
     }
 
+    if (this.hoseOn) this.drawHose(ctx);
     this.drawChowder(ctx);
+    if (this.barkWave !== undefined) {
+      const q = this.proj(c.x, 0.06), k = this.barkWave / 0.6;
+      ctx.strokeStyle = `rgba(216,67,59,${0.8 * (1 - k)})`; ctx.lineWidth = 8 * (1 - k) + 2;
+      for (let i = 0; i < 3; i++) { const r = Math.max(0, k - i * 0.12) * W * 0.9; ctx.beginPath(); ctx.ellipse(q.x, q.y - 40, r, r * 0.45, 0, Math.PI, Math.PI * 2); ctx.stroke(); }
+      text(ctx, 'WOOF!', q.x, q.y - 150 - k * 30, { size: 40, color: RED, alpha: 1 - k });
+    }
 
     for (const p of this.parts) draw(ctx, p.sprite, p.x, p.y, p.h, { ay: 0.5, rot: p.t * 9, alpha: clamp((p.life - p.t) * 3, 0, 1) });
     for (const p of this.pops) {
@@ -393,6 +457,25 @@ export class BattleScene {
     ctx.restore();
     if (this.intro < 1) return;
     this.drawHud(ctx);
+  }
+
+  // Things lying on the ground behind everyone (the boss fight uses this).
+  drawGround() {}
+
+  drawHose(ctx) {
+    const c = this.c;
+    const a = this.proj(c.x, 0.1), b = this.proj(c.x, 1);
+    const y0 = a.y - 58, y1 = b.y - 14;
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, 'rgba(120,190,240,0.85)'); g.addColorStop(1, 'rgba(190,225,250,0.35)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(a.x - 9, y0); ctx.lineTo(a.x + 9, y0); ctx.lineTo(b.x + 4, y1); ctx.lineTo(b.x - 4, y1); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let i = 0; i < 7; i++) {
+      const k = ((this.t * 2.6 + i / 7) % 1), kk = k * k;
+      const x = lerp(a.x, b.x, kk) + Math.sin(i * 7 + this.t * 20) * 6 * (1 - kk), y = lerp(y0, y1, kk);
+      ctx.beginPath(); ctx.arc(x, y, 3.2 * (1 - kk) + 1, 0, 6.3); ctx.fill();
+    }
   }
 
   shadow(ctx, x, y, r) {
@@ -407,6 +490,7 @@ export class BattleScene {
   }
 
   drawEnemy(ctx, e) {
+    if (e.custom) { this.drawCustom(ctx, e); return; }
     const p = this.proj(e.x, Math.min(1, e.z));
     const h = 70 * p.s;
     if (e.dead) {
@@ -470,23 +554,39 @@ export class BattleScene {
     if (c.dazed > 0) for (let i = 0; i < 3; i++) text(ctx, '*', p.x + Math.cos(this.t * 6 + i * 2.1) * 30, p.y - 100 + Math.sin(this.t * 6 + i * 2.1) * 8, { size: 22, color: '#d9a400' });
   }
 
-  drawHud(ctx) {
-    const W = view.W, H = view.H, b = this.btn;
-    treatCounter(ctx, this.game.treats, this.counterPop);
-    pauseButton(ctx);
-    // Wave pips.
+  drawExtraHud() {}
+
+  // Wave pips.
+  drawProgress(ctx) {
+    const W = view.W;
     for (let i = 0; i < WAVES.length; i++) {
       ctx.beginPath(); ctx.arc(W / 2 - 16 + i * 16, 22 + view.safe.t, 5, 0, 6.3);
       ctx.fillStyle = i < this.wave || this.won >= 0 ? RED : i === this.wave ? '#f0b8a0' : PAPER; ctx.fill();
       ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
     }
+  }
+
+  drawHud(ctx) {
+    const W = view.W, H = view.H, b = this.btn;
+    treatCounter(ctx, this.game.treats, this.counterPop);
+    pauseButton(ctx);
+    this.drawProgress(ctx);
     if (this.msg) caption(ctx, this.msg.words, Math.min(this.msg.t * 4, (this.msg.secs - this.msg.t) * 3), 54 + view.safe.t);
     if (this.won >= 0) return;
     // Buttons.
     const sp = this.special;
-    button(ctx, b.fire.x, b.fire.y, b.fire.r, sp ? 'x' + sp.n : 'FIRE', { pressed: this.fireHeld, icon: sp ? (sp.type === 'chicken' ? 'chicken' : 't_rang') : 't_ball', iconH: sp ? 26 : 30, iconDy: -8, size: 15, fill: this.ammo > 0 || sp ? '#fff3c4' : '#e6e0d2' });
+    const spLabel = sp ? (sp.type === 'hose' ? Math.ceil(sp.n) + ' s' : 'x' + sp.n) : 'FIRE';
+    const spIcon = sp ? (sp.type === 'chicken' ? 'chicken' : sp.type === 'hose' ? 'hose' : 't_rang') : 't_ball';
+    button(ctx, b.fire.x, b.fire.y, b.fire.r, spLabel, { pressed: this.fireHeld, icon: spIcon, iconH: sp ? 26 : 30, iconDy: -8, size: 15, fill: this.ammo > 0 || sp ? '#fff3c4' : '#e6e0d2' });
     button(ctx, b.punch.x, b.punch.y, b.punch.r, 'PUNCH', { size: 14, fill: '#ffd9d2' });
     button(ctx, b.jump.x, b.jump.y, b.jump.r, 'JUMP', { size: 14, fill: '#d9ecff' });
+    if (this.barkMax) {
+      // The big bark fills as a ring and lights up when it is ready.
+      const full = this.bark >= this.barkMax, k = this.bark / this.barkMax;
+      button(ctx, b.bark.x, b.bark.y, b.bark.r, 'BARK', { size: 13, fill: full ? '#ffd27a' : '#eee7d6', alpha: full ? 0.95 : 0.5 });
+      ctx.strokeStyle = RED; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(b.bark.x, b.bark.y, b.bark.r + (full ? 5 + Math.sin(this.t * 8) * 2 : 4), -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+    }
     // Ammo: tennis balls in a row under the treat counter.
     for (let i = 0; i < this.ammoMax; i++) {
       const x = 24 + view.safe.l + i * 14, y = 54 + view.safe.t;
@@ -503,7 +603,8 @@ export class BattleScene {
     } else if (!this.usedMove && this.wave >= 0) {
       hint(ctx, 'Drag here to move', 120 + view.safe.l, H - 60, this.t);
     }
-    if (!this.usedFire && this.wave >= 0 && this.enemies.length) {
+    this.drawExtraHud(ctx);
+    if (!this.usedFire && (this.wave >= 0 || this.barkMax) && this.enemies.length) {
       const pulse = b.fire.r + 8 + Math.sin(this.t * 7) * 4;
       ctx.strokeStyle = 'rgba(216,67,59,0.8)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(b.fire.x, b.fire.y, pulse, 0, 6.3); ctx.stroke();

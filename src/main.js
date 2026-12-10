@@ -10,6 +10,7 @@ import { text, panel, inCircle, pauseSpot, wash, INK, PAPER, RED } from './core/
 import { RunScene } from './scenes/run.js';
 import { MatchScene } from './scenes/match.js';
 import { BattleScene } from './scenes/battle.js';
+import { BossScene } from './scenes/boss.js';
 import { EndScene } from './scenes/end.js';
 
 let scene = null, overlay = null;
@@ -26,7 +27,7 @@ let save = loadSave();
 const game = { treats: save.treats, balls: save.balls };
 setSound(save.sound);
 
-const STAGES = ['run1', 'match1', 'run2', 'battle1', 'run3', 'run4', 'match2', 'run5', 'boss', 'end'];
+const STAGES = ['run1', 'match1', 'run2', 'battle1', 'run3', 'run4', 'match2', 'run5', 'boss', 'defend', 'end'];
 
 const dir = {
   // Remember where the player is, so closing the tab never loses more than a minute.
@@ -47,7 +48,8 @@ function start(stage) {
   if (stage === 'end') { save.finished = (save.finished || 0) + 1; }
   dir.checkpoint(stage);
   if (stage === 'battle1') scene = new BattleScene(game, dir, stage);
-  else if (stage === 'end' || stage === 'boss') scene = new EndScene(game, dir);
+  else if (stage === 'boss') scene = new BossScene(game, dir);
+  else if (stage === 'end' || stage === 'defend') scene = new EndScene(game, dir);
   else scene = new RunScene(game, dir, stage);
 }
 

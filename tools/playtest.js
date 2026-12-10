@@ -139,6 +139,11 @@ function robot() {
     fire('pointermove', 6, ox + d * 44, oy);
     for (const e of s.enemies) if (!e.dead && e.z < 0.26 && Math.abs(e.x - c.x) < 0.25 && c.punch < 0 && !c.air) { tap(8, s.btn.punch.x, s.btn.punch.y); break; }
     for (const a of s.acorns) if (a.z < 0.3 && Math.abs(a.x - c.x) < 0.16 && !c.air) { tap(9, s.btn.jump.x, s.btn.jump.y); break; }
+    if (s.boss) {
+      const b = s.boss;
+      if (!b.dead && b.state === 'leap' && b.st > 0.6 && Math.abs(c.x - b.land.x) < 0.55 && !c.air) tap(9, s.btn.jump.x, s.btn.jump.y);
+      if (s.bark >= s.barkMax && s.enemies.filter((e) => !e.dead).length >= 2) tap(10, s.btn.bark.x, s.btn.bark.y);
+    }
   }
 
   function frame() {
@@ -148,7 +153,7 @@ function robot() {
         const name = s.constructor.name;
         if (o) playMatch(o);
         else if (name === 'RunScene') playRun(s);
-        else if (name === 'BattleScene') playBattle(s);
+        else if (name === 'BattleScene' || name === 'BossScene') playBattle(s);
         else if (name === 'EndScene' && window.__robotRestart && !endTapped && s.t > 1.5) { endTapped = true; const sp = s.spot(); tap(1, sp.x + 20, sp.y + 20); }
       }
     } catch (err) { console.error('robot: ' + err.message); }
@@ -185,7 +190,7 @@ function robot() {
     const st = await page.evaluate(() => {
       const cb = window.__cb, s = cb.scene, o = cb.overlay;
       return {
-        scene: s.constructor.name, state: s.state || '', overlay: !!o, treats: cb.game.treats,
+        scene: s.constructor.name, state: s.state || (s.phase !== undefined ? 'part' + s.phase + (s.boss && !s.boss.dead ? '-' + s.boss.state : '') : ''), overlay: !!o, treats: cb.game.treats,
         wave: s.wave, x: s.c ? Math.round(s.c.x) : 0, moves: o ? o.moves : null, won: o ? o.outro >= 0 : (s.won >= 0),
         stage: JSON.parse(localStorage.getItem('chowders-bowl-save-v1') || '{}').stage, robot: window.__robot,
       };
