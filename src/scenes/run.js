@@ -96,7 +96,8 @@ export class RunScene {
   down(p) {
     if (this.state === 'sleep') { this.wake(false); return; }
     if (this.state !== 'run') return;
-    if (p.x < view.W * 0.5) { this.slidePointer = p.id; this.pressSlide(); } else { this.jumpPointer = p.id; this.pressJump(); }
+    // Left thumb slides, right thumb jumps; the pause sheet can swap them.
+    if ((p.x < view.W * 0.5) !== view.lefty) { this.slidePointer = p.id; this.pressSlide(); } else { this.jumpPointer = p.id; this.pressJump(); }
   }
 
   up(p) {
@@ -613,7 +614,7 @@ export class RunScene {
   draw(ctx) {
     const W = view.W, H = view.H, L = this.level, c = this.c;
     let cam = this.camX;
-    const shakeX = this.shake > 0 ? (Math.random() - 0.5) * 8 * this.shake * 4 : 0;
+    const shakeX = this.shake > 0 && !view.calm ? (Math.random() - 0.5) * 8 * this.shake * 4 : 0;
     cam += shakeX;
     ctx.save();
     if (this.state === 'swing' || this.state === 'done') {
@@ -621,7 +622,7 @@ export class RunScene {
       const k = this.state === 'done' ? 1 : easeOut(clamp(this.stateT / 0.4, 0, 1));
       const px = c.x - cam;
       ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
-      ctx.translate(px, 0); ctx.scale(Math.max(0.001, 1 - k), 1); ctx.translate(-px, 0);
+      if (view.calm) ctx.globalAlpha = 1 - k; else { ctx.translate(px, 0); ctx.scale(Math.max(0.001, 1 - k), 1); ctx.translate(-px, 0); }
     }
 
     // Far painting, drifting slowly. Street fades into park.
@@ -788,7 +789,7 @@ export class RunScene {
     ctx.restore();
 
     // Zoomies: speed lines.
-    if (c.zoom > 0) {
+    if (c.zoom > 0 && !view.calm) {
       ctx.strokeStyle = 'rgba(86,97,122,0.35)'; ctx.lineWidth = 2;
       for (let i = 0; i < 9; i++) {
         const y = 40 + ((i * 53 + this.t * 60) % (G - 60));
@@ -943,15 +944,16 @@ export class RunScene {
     // Ghost labels for the two thumbs until both have been used a few times.
     if (this.used.jump < 3 || this.used.slide < 2) {
       const a = 0.4 + Math.sin(this.t * 3) * 0.08;
-      text(ctx, 'SLIDE', 54 + view.safe.l, H - 20, { size: 16, alpha: a });
-      text(ctx, 'JUMP', W - 54 - view.safe.r, H - 20, { size: 16, alpha: a });
+      text(ctx, view.lefty ? 'JUMP' : 'SLIDE', 54 + view.safe.l, H - 20, { size: 16, alpha: a });
+      text(ctx, view.lefty ? 'SLIDE' : 'JUMP', W - 54 - view.safe.r, H - 20, { size: 16, alpha: a });
     }
     if (this.cue && !this.cue.done) {
       const def = CUES[this.cue.kind];
-      const hx = def.side === 'right' ? W * 0.76 : W * 0.24;
+      const right = (def.side === 'right') !== view.lefty;
+      const hx = right ? W * 0.76 : W * 0.24;
       const pulse = 24 + Math.sin(this.t * 7) * 5;
       ctx.strokeStyle = 'rgba(216,67,59,0.75)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(def.side === 'right' ? W - 70 - view.safe.r : 70 + view.safe.l, H - 64, pulse, 0, 6.3); ctx.stroke();
+      ctx.beginPath(); ctx.arc(right ? W - 70 - view.safe.r : 70 + view.safe.l, H - 64, pulse, 0, 6.3); ctx.stroke();
       hint(ctx, def.words, clamp(hx, 150, W - 150), H * 0.36, this.t);
     }
   }

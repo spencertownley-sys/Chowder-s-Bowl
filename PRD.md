@@ -97,12 +97,14 @@ Both play in a mobile browser first. Desktop works with a keyboard and mouse but
 - Save and resume, pause sheet, sound switch, PWA install and offline play.
 - Robot playtest script and automated checks.
 
-### Phase 2 — Full game (after Gate 2 approval)
+### Phase 2 — Full game (built after Gate 2 approval)
 
 - Area 2: two more chase levels with new hazards, a second match-three with blockers, the boss
   fight at the Great Oak with the reveal and more weapons, and the tower-defence finale.
-- A proper ending, the final treat tally and bowl rating.
-- Difficulty tuning passes, more animation frames where they are thin, accessibility options.
+- A proper ending, the final treat tally and a one-to-three paw rating.
+- Difficulty tuning passes with the robot player, and two comfort options on the pause sheet
+  (calmer motion, left-handed buttons).
+- Not done: extra animation frames, and a play-through on a real phone.
 
 ### Out of Scope
 
@@ -153,5 +155,6 @@ Every judgment call, with the reason, is in `DECISIONS.md`. The headline decisio
 
 ## 8. Open Questions
 
-The complete list of decisions still needed is delivered with the Gate 2 message. After Gate 2 the
-build is hands-off and further judgment calls go to `DECISIONS.md`.
+None blocking. Gate 2 was approved on 10 December 2026 with all nineteen picks as proposed; the
+rest of the game was then built hands-off, and every judgment call made on the way is in
+`DECISIONS.md` under "After Gate 2".

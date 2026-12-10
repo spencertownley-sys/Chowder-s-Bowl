@@ -62,12 +62,15 @@ src/
     match3.js           Match-three rules. Pure functions, no drawing. Tested.
     util.js             Seeded random numbers, easing.
   data/
-    level.js            The runner course, placed by time so the first minute is beat-by-beat.
+    level.js            The runner courses (Area 1 and Area 2), placed by time.
+                        The first minute is beat-by-beat.
   scenes/
     run.js              The runner (and the theft, sack spill, alley hand-offs).
     match.js            The match-three board, drawn over the paused runner.
-    battle.js           The third-person fight.
-    end.js              The closing card.
+    battle.js           The third-person fight (alley), and the base for the boss.
+    boss.js             The Great Oak: the coat, its three phases, the reveal.
+    defend.js           Tower defence in the garden.
+    end.js              The ending and the final tally.
 tests/                  node --test files.
 tools/
   slice_art.py          art-src/ -> assets/img/ (keys out the paper, packs atlases).
@@ -79,9 +82,9 @@ PRD.md, GAME_DESIGN.md, ART_AND_STORY_DIRECTION.md, UI_UX_NOTES.md, DECISIONS.md
 
 ## Build Steps
 
-Phase 1 (the slice) is done: steps 1 to 6. Phase 2 is steps 7 to 12, to be built hands-off after
-Gate 2. After every step: run `node tools/check.mjs`, run the robot playtest, look at its
-screenshots, commit, push, and confirm the live link.
+All twelve steps are done; the whole game is built and live. After any further change: run
+`node tools/check.mjs`, run the robot playtest, look at its screenshots, commit, push, and confirm
+the live link.
 
 ### Step 1: Shell and core (done)
 Canvas, screen sizing with portrait rotation, input, asset loader, audio, save, UI helpers.
@@ -100,29 +103,27 @@ Faster second run, gear crate, dead-end alley, third-person fight, "to be contin
 
 ### Step 6: PWA, pause sheet, robot playtest, publish (done)
 
-### Step 7: Area 2 runner levels
-Market street and riverside courses in `src/data/level.js` (split into one function per course).
-New hazards: rolling barrels (jump), market awnings (bounce), washing lines (slide), wet paint
-(slippery landing). New backgrounds and scenery sheets.
+### Step 7: Area 2 runner levels (done)
+Market street and riverside courses in `buildLevel2()` in `src/data/level.js`. Rolling barrels,
+bouncy awnings, carts, bunting, rafts of stepping stones, geese, a scent trail instead of a thief.
 
-### Step 8: Match-three number 2 — the squirrels' stash
-Six treat kinds, acorn blockers that need a match beside them, two goals plus "free the bowl
-lid". Same `MatchScene` class with a level description object.
+### Step 8: Match-three number 2 — the squirrels' stash (done)
+Acorn blockers and coat buttons in `core/match3.js` (tested); board 2 in `scenes/match.js`.
 
-### Step 9: Great Oak run and the boss
-Short climb-and-run to the oak. Boss battle in `battle.js` with a boss entity: the trench coat,
-three phases, the reveal when the coat comes apart. New toy weapons.
+### Step 9: Great Oak run and the boss (done)
+Short dash to the oak, then `scenes/boss.js`: three phases, the reveal, the garden hose and the
+big bark.
 
-### Step 10: Tower-defence finale
-New `src/scenes/defend.js`: one winding path to the bowl, four tower kinds bought with treats,
-five waves, Chowder himself as a movable defender.
+### Step 10: Tower-defence finale (done)
+`scenes/defend.js`: one winding path, four toys bought with treats, five waves, Chowder as a
+movable defender, BARK on a timer.
 
-### Step 11: Ending and tally
-Bowl back on its mat, final treat count, a paw rating, "play again".
+### Step 11: Ending and tally (done)
+`scenes/end.js`: the bowl is filled, one biscuit is shared, treat count, one to three paws.
 
-### Step 12: Tuning and polish
-Difficulty passes with the robot and by hand; more animation frames where thin; reduced-motion
-and left-handed options on the pause sheet; final checks on the live link.
+### Step 12: Tuning and polish (done, by robot)
+Difficulty passes with the robot player; calmer-motion and left-handed options on the pause
+sheet. Still worth doing by hand: a play-through on a real phone, and more animation frames.
 
 ## Conventions
 
@@ -132,14 +133,18 @@ and left-handed options on the pause sheet; final checks on the live link.
   Lay out from `view.W`, `view.H` and `view.safe`; never from pixels.
 - **Sprites** are drawn with `draw(ctx, name, x, y, height, opts)`, anchored bottom-centre unless
   told otherwise. Names come from `tools/slice_art.py`.
-- **Scenes** are classes with `update(dt)`, `draw(ctx)`, `down/move/up(pointer)`, `key(code, isDown)`
-  and an `allowPause` flag. Scenes never start each other; they call the director in `main.js`
+- **Scenes** are classes with `update(dt)`, `draw(ctx)`, `down/move/up(pointer)`, `key(code, isDown)`,
+  an `allowPause` flag, `resize()` if they lay anything out, and `musicName()` if their tune is
+  not the default. Scenes never start each other; they call the director in `main.js`
   (`dir.go`, `dir.openMatch`, `dir.closeMatch`, `dir.checkpoint`, `dir.restart`).
 - **Rules separate from drawing** where it is cheap (match-three is fully separate and tested).
 - **Tuning numbers** live at the top of the file that uses them, in capitals, with units.
 - **Words on screen** are short, warm and plain. No jargon, no "level 1-2", no "game over".
 - **Comments** say why, not what.
-- **When you add a file**, add it to `CORE` in `sw.js` (the check script will tell you).
+- **When you add a file**, add it to `CORE` in `sw.js` (the check script will tell you), and bump
+  the cache name there when shipping new art.
+- **Comfort settings** live on `view` (`view.calm`, `view.lefty`). Anything that shakes the screen
+  checks `view.calm`; anything that places a thumb control checks `view.lefty`.
 - **Commits** are small and describe the player-visible change.
 
 ## Environment Variables
@@ -165,6 +170,11 @@ connector at authoring time only; nothing in the shipped game talks to it.
   figure before then (`art-src/thief_reveal.webp` is kept for the reveal only).
 - **The robot playtest is a decent player, not a perfect one.** A few stumbles are normal. A
   timeout or a page error is a failure.
+- **The boss extends the alley fight.** `BossScene` overrides `updateWaves`, `updateCustom`,
+  `hurtCustom`, `drawCustom`, `drawGround`, `drawProgress` and `drawExtraHud`. Change those hooks
+  in `battle.js` and the boss changes too.
+- **Treats are score, health and money at once.** Any new cost or reward moves the final paw
+  rating (`PAWS` in `end.js`); re-run the full robot playtest after touching one.
 - **Service worker during local testing:** it only registers on https, so localhost never
   serves stale files.
 

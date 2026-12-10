@@ -101,27 +101,52 @@ turned on its side so it still fills the screen; the player simply turns the pho
 - Top-left: treats (health); under it a row of tennis-ball pips (ammunition).
 - Top centre: three dots for the three waves, and one-line captions.
 - A dashed ring on the ground shows where a returning ball will land.
-- When a special toy is picked up, FIRE shows its picture and how many throws are left.
+- When a special toy is picked up, FIRE shows its picture and how many throws are left (for the
+  garden hose, how many seconds of water).
+
+### Screen: The boss (the Great Oak)
+
+- The same layout as the fight, under the oak at dusk.
+- Top centre: three short bars instead of wave dots: the coat, the wobbling coat, the squirrel in
+  the hat. They empty left to right.
+- A fourth, smaller button, **BARK**, sits between JUMP and PUNCH. It is dim while a red ring
+  fills around it, and turns butter-yellow and pulses when ready.
+- Before a stomp, a red dashed ring on the ground shows where it will land; "JUMP!" appears over
+  Chowder if he is standing in it.
+- Stars circle the coat while it is dizzy: that is the moment to punch.
 
 ### Screen: Pause sheet
 
 - Paper wash over the frozen game. "Paused".
-- Three buttons, stacked: **Keep playing** (butter) · **Sound: on/off** · **Start the story
-  again** (asks "Tap again to start over" before doing it).
+- Five buttons, stacked: **Keep playing** (butter) · **Sound: on/off** · **Calmer motion:
+  on/off** · **Buttons: right-handed/left-handed** · **Start the story again** (asks "Tap again to
+  start over" before doing it).
 - Small print: "Your progress is saved on this device."
 - Also opens by itself when the page is hidden (a call, a switch of app).
 
-### Screen: The closing card (slice only)
+### Screen: Guard the bowl (tower defence)
 
-- "To be continued...", two lines of story, the treat tally in red, "Play again from the start".
-- In the full game this is replaced by the ending scene and final tally.
+- The garden from above; the bowl on its mat at the left; a pale dirt path winding in from the
+  gate on the right.
+- Seven dashed rings marked "+" beside the path. Tap one: four cards appear next to it, each with
+  a picture, one word (shoots, slows, bang!, blocks) and a price in treats. A card you cannot
+  afford is grey with a red price. Tap anywhere else to close.
+- Tap a toy that is already built to see its reach for a moment.
+- Chowder stands on the path inside a red dashed ring (his biting reach) and a pale patch so a
+  black dog reads on a green lawn. Touch or drag anywhere: he runs to the nearest bit of path.
+- BARK, bottom-right, with a ring that refills over 12 seconds.
+- Top-left: treats (the same counter as ever). Top centre: five wave dots; between waves, "More
+  on the way in 5".
+- Squirrels with more than three hits show a small red bar once hurt. Slowed ones drip; stunned
+  ones see stars.
 
-### Screen: Guard the bowl (planned)
+### Screen: The ending
 
-- The garden from above; the bowl on its mat at the left; the path winding in from the gate.
-- Marked build spots along the path. Tap one: four choices fan out with their prices in treats.
-- Chowder can be dragged along the path. BARK button bottom-right on a timer.
-- Top-left: treats (the same counter as ever). Top centre: wave dots.
+- Maple Street at evening. No buttons for 11 seconds: the bowl fills, a squirrel creeps in,
+  Chowder shares one biscuit. Three captions. "tap to skip" in small print.
+- Then a card drops in: "The End", the treat count in red, three paws (filled or dashed
+  outlines), a line of praise, what the next paw needs, the best count before today, and one
+  butter button: **Play again**.
 
 ## 4. Navigation Structure
 
@@ -166,11 +191,14 @@ That is all of it. There is no other screen.
 - No time limits in match-three. No fail states anywhere.
 - No flashing. Screen shake is small and brief.
 - One-handed play is possible in match-three. The run and the fight need two thumbs.
-- Planned for the full game, on the pause sheet: **Calmer motion** (no shake, no slow-motion
-  cues) and **Swap sides** (left-handed controls).
+- On the pause sheet: **Calmer motion** (no screen shake, no page-turn squeeze, no speed lines)
+  and **Buttons: left-handed** (jump and slide swap thumbs; the fight's buttons and the BARK
+  buttons move to the left; the puzzle's board and goal card swap sides).
 
-## 7. Known Rough Edges in the Slice
+## 7. Known Rough Edges
 
-- On 4:3 tablets the first battle caption briefly overlaps the tennis-ball pips.
 - Chowder's stumble and bark are single drawings; they read as poses more than animation.
 - The thief's fence climb uses two drawings.
+- In the garden, squirrels and toys are the side-view drawings standing on a top-down lawn, like
+  paper cut-outs. It reads fine, but it is a shortcut.
+- Nobody has played it on a real phone yet: thumb reach and difficulty are tuned by robot.

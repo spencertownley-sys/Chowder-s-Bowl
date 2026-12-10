@@ -2,7 +2,7 @@
 
 const KEY = 'chowders-bowl-save-v1';
 
-const fresh = () => ({ stage: 'run1', treats: 0, balls: 0, sound: true, best: {}, finished: 0 });
+const fresh = () => ({ stage: 'run1', treats: 0, balls: 0, sound: true, calm: false, lefty: false, best: {}, finished: 0 });
 
 export function loadSave() {
   try {
@@ -20,7 +20,7 @@ export function writeSave(data) {
 
 export function resetSave(keep) {
   const s = fresh();
-  if (keep) { s.sound = keep.sound; s.finished = keep.finished; s.best = keep.best; }
+  if (keep) { s.sound = keep.sound; s.calm = keep.calm; s.lefty = keep.lefty; s.finished = keep.finished; s.best = keep.best; }
   writeSave(s);
   return s;
 }

@@ -211,7 +211,7 @@ function robot() {
   const started = Date.now();
   let lastKey = '', n = 1, lastShot = 0, done = false;
   const log = [];
-  while (!done && Date.now() - started < 600000) {
+  while (!done && Date.now() - started < 780000) {
     await page.waitForTimeout(200);
     const st = await page.evaluate(() => {
       const cb = window.__cb, s = cb.scene, o = cb.overlay;

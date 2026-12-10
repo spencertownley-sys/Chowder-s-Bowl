@@ -109,7 +109,7 @@ export class DefendScene {
       const n = this.nearest(s.x, s.y);
       s.d = n.d; s.px = n.x; s.py = n.y;
     }
-    this.btnBark = { x: W - 46 - view.safe.r, y: H - 46 - view.safe.b, r: 30 };
+    this.btnBark = { x: view.lefty ? 46 + view.safe.l : W - 46 - view.safe.r, y: H - 46 - view.safe.b, r: 30 };
     const c = this.c;
     if (k !== 1) { const n = this.nearest(c.x, c.y); c.x = c.tx = n.x; c.y = c.ty = n.y; }
   }

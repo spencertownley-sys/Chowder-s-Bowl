@@ -1,8 +1,7 @@
 # Chowder's Bowl — Game Design
 
-How the game plays, in enough detail to build it. Sections marked **(built)** are in the first
-playable slice. Sections marked **(planned)** are the design for the rest of the game, to be built
-after Gate 2. Numbers are starting values; tuning changes are logged in `DECISIONS.md`.
+How the game plays, in enough detail to build it. Everything described here is built and live.
+Numbers are the current values in the code; tuning changes are logged in `DECISIONS.md`.
 
 ---
 
@@ -20,20 +19,21 @@ a coat.
 
 About 15 minutes for a first-time player. Two areas, played in order, no branching.
 
-| # | Part | Kind of game | Length | In the slice? |
-| - | ---- | ------------ | ------ | ------------- |
+| # | Part | Kind of game | Length | Checkpoint |
+| - | ---- | ------------ | ------ | ---------- |
 |   | **Area 1 — Find the bowl** | | | |
-| 1 | Maple Street | Runner | 70 s | Yes |
-| 2 | The torn sack | Match-three | 1 to 2 min | Yes |
-| 3 | The park | Runner (faster) | 57 s | Yes |
-| 4 | The dead-end alley | Third-person battle (skirmish) | 1 to 2 min | Yes |
+| 1 | Maple Street | Runner | 70 s | `run1` |
+| 2 | The torn sack | Match-three | 1 to 2 min | `match1` |
+| 3 | The park | Runner (faster) | 57 s | `run2` |
+| 4 | The dead-end alley | Third-person battle (skirmish) | 1 to 2 min | `battle1` |
 |   | **Area 2 — Find the bad guy** | | | |
-| 5 | Market street | Runner (new hazards) | 75 s | Planned |
-| 6 | The riverside | Runner (hardest) | 75 s | Planned |
-| 7 | The squirrels' stash | Match-three (blockers) | 2 min | Planned |
-| 8 | The Great Oak | Short runner, then boss battle and the reveal | 3 min | Planned |
-| 9 | Guard the bowl | Tower defence | 3 min | Planned |
-| 10 | Home | Ending and tally | 20 s | Planned |
+| 5 | Market street | Runner (barrels, awnings, carts) | 62 s | `run3` |
+| 6 | The riverside | Runner (rafts, geese; the hardest) | 59 s | `run4` |
+| 7 | The squirrels' stash | Match-three (acorns, coat buttons) | 2 min | `match2` |
+| 8 | The dash to the Great Oak | Runner (short, fastest) | 27 s | `run5` |
+| 9 | The Great Oak | Boss battle and the reveal | 1.5 to 3 min | `boss` |
+| 10 | Guard the bowl | Tower defence | 2 to 3 min | `defend` |
+| 11 | Home | Ending and tally | 15 s | `end` |
 
 **Checkpoints** are saved at the start of each part. Reopening the page resumes at the start of the
 part the player was in, with the treats they had at that checkpoint.
@@ -44,20 +44,20 @@ This is the rule the whole design hangs on: the player never chooses a mode. The
 around Chowder for a reason, the camera never cuts to a menu, and control comes back within about
 two seconds.
 
-| From | To | What happens in the world | Built? |
-| ---- | -- | ------------------------- | ------ |
-| Page load | Runner | Chowder is asleep on his cushion; the thief tiptoes past. Tap: he barks and runs. | Yes |
-| Runner | Match-three | The thief's sack snags on a branch and tears. Treats pour into a heap on the path. Chowder skids to a stop; the heap settles into a grid. | Yes |
-| Match-three | Runner | The goals are met; Chowder scoops up the treats, the thief is seen ducking into the park, and the run resumes faster. | Yes |
-| Runner | Battle | Chowder smashes a crate and comes out wearing a tennis-ball launcher. The path ends in a walled alley; the thief goes over the fence, and squirrels pour back over it. The camera swings round behind Chowder. | Yes |
-| Battle | Runner (Area 2) | The squirrels scatter; one drops a market-stall ticket. Chowder picks up the scent and runs. | Planned |
-| Runner | Match-three 2 | The trail ends at a hollow stump crammed with stolen treats and acorns. Chowder digs in. | Planned |
-| Match-three 2 | Runner | The last match uncovers the bowl's lid and a trail of coat buttons leading to the Great Oak. | Planned |
-| Runner | Boss battle | Chowder corners the thief under the oak. The camera swings behind him again. | Planned |
-| Boss battle | Tower defence | The coat falls apart: squirrels. Chowder grabs his bowl and bolts home; every squirrel in the park follows. He drops the bowl on its mat and turns to defend it. The camera lifts to look down on the yard. | Planned |
-| Tower defence | Ending | The last squirrel gives up. Dinner. | Planned |
+| From | To | What happens in the world |
+| ---- | -- | ------------------------- |
+| Page load | Runner | Chowder is asleep on his cushion; the thief tiptoes past. Tap: he barks and runs. |
+| Runner | Match-three | The thief's sack snags on a branch and tears. Treats pour into a heap on the path. Chowder skids to a stop; the heap settles into a grid. |
+| Match-three | Runner | The goals are met; Chowder scoops up the treats, the thief is seen ducking into the park, and the run resumes faster. |
+| Runner | Battle | Chowder smashes a crate and comes out wearing a tennis-ball launcher. The path ends in a walled alley; the thief goes over the fence, and squirrels pour back over it. The camera swings round behind Chowder. |
+| Battle | Runner (Area 2) | The squirrels scatter. The thief is gone but his smell is not: Chowder puts his nose down and follows a scent trail into the market. |
+| Runner | Match-three 2 | The trail ends at a hollow stump crammed with stolen treats, acorns and two coat buttons. Chowder digs in. |
+| Match-three 2 | Runner | The coat buttons drop out of the board: the trail leads to the Great Oak, and dusk is falling. |
+| Runner | Boss battle | Chowder corners the thief under the oak. The thief turns to fight; the camera swings behind Chowder again. |
+| Boss battle | Tower defence | The coat bursts: squirrels. The one in the hat drops the bowl and the sack. Cut to home: the bowl is on its mat, and every squirrel in the park is at the garden gate. The camera looks down on the garden. |
+| Tower defence | Ending | The squirrels give up. The bowl is filled; one small squirrel gets one biscuit. |
 
-## 4. The Runner (built)
+## 4. The Runner
 
 ### 4.1 Controls
 
@@ -86,16 +86,24 @@ up to 0.1 s after leaving a ledge still counts; hit boxes are smaller than the d
 | Planks and awnings | Optional high road with more treats | |
 | Zoomies tag | 5 seconds of zoomies: 1.6 times the speed, smash through obstacles, treats fly to him | Zoomies |
 | Puddles | Harmless splash | |
+| Rolling barrels (market) | Jump them; land on one or hit it in zoomies and it smashes into treats | |
+| Stall awnings (market) | Land on one for a big bounce up to a high arc of treats | |
+| Carts, bunting (market) | Jump the cart, slide under the bunting | |
+| Rafts of stepping stones (river) | Jump from the bank to the raft; hold to float if the gap is long | Ear-float |
+| Geese (river) | They fly in low: slide under, or land on one for a honk and a bounce | |
+| The scent trail (all of Area 2) | Green curls drawn ahead of Chowder: there is no thief to chase, so the smell leads | Nose |
 
-There are **no pits** and nothing that ends the run.
+There are **no pits** and nothing that ends the run. Missing a raft means wading: one stumble, a
+splash, and slower going until the far bank.
 
 ### 4.3 Failing
 
-Hitting an obstacle is a **stumble**: Chowder yelps, drops up to 3 treats (they scatter and are
-gone), slows for about a second, and cannot be hit again for 1.3 s. That is the whole penalty. The
+Hitting an obstacle is a **stumble**: Chowder yelps, drops about 5% of the treats he is carrying
+(never fewer than 3; they scatter and are gone), slows for about a second, and cannot be hit again
+for 1.3 s. A fixed cost stopped mattering once he was carrying hundreds, so it grows with the pile. That is the whole penalty. The
 thief stays a fixed distance ahead on screen, so the chase always feels alive but is never lost.
 
-### 4.4 The first 60 seconds, beat by beat (built)
+### 4.4 The first 60 seconds, beat by beat
 
 | Time | What happens | What it teaches |
 | ---- | ------------ | --------------- |
@@ -121,14 +129,17 @@ thief stays a fixed distance ahead on screen, so the chase always feels alive bu
   tutorial beats.
 - **The park (262 units/s):** pairs and triples 0.8 to 1.0 s apart, sprinklers that need the
   ear-float, squirrels that throw acorns from walls.
-- **Market street (planned, 285):** rolling barrels, awnings that bounce him, moving carts.
-- **Riverside (planned, 300):** stepping stones (floating matters), geese that swoop (slide),
-  obstacle chains 0.65 s apart. The hardest running in the game.
+- **Market street (285 units/s):** rolling barrels coming the other way, awnings that bounce him,
+  carts and bunting in jump-then-slide pairs.
+- **Riverside (300):** two ponds crossed on rafts (the second needs two hops), geese that fly in
+  low, and the tightest obstacle chains in the game.
+- **The dash to the Great Oak (305):** a 27-second sprint at dusk that mixes everything, then the
+  thief.
 
-Target for an average first-time player: 3 to 6 stumbles per run. The robot playtest stumbles 1
-to 3 times per run at present, which is about right for a careful player.
+Target for an average first-time player: 3 to 6 stumbles per run. The robot playtest stumbles
+about a dozen times over the whole game, which is about right for a careful player.
 
-## 5. Match-Three (built: the torn sack)
+## 5. Match-Three
 
 ### 5.1 Rules
 
@@ -161,13 +172,20 @@ to 3 times per run at present, which is about right for a careful player.
   can be repeated; there is no losing.
 - Spare moves at the end become extra tennis balls for the fight that follows.
 
-### 5.4 Match-three 2: the squirrels' stash (planned)
+### 5.4 Match-three 2: the squirrels' stash
 
-Six treat kinds (adds the doughnut). **Acorns** sit in the board and do not match; clear a match
-beside one twice to crack it. Three squirrels at a time. Goal: 20 doughnuts, crack 8 acorns, and
-bring the **bowl lid** from the top row to the bottom in 22 moves.
+The same board with three changes (board 2 in `src/scenes/match.js`):
 
-## 6. Third-Person Battle (built: the alley skirmish)
+- **Doughnuts** replace fish. Still five kinds: a sixth made the board too slow to finish.
+- **Acorns** (5) sit in the board. They do not match and cannot be swapped. A match right beside
+  one, or a bone-a-rang sweep across it, cracks it; a second cracks it open.
+- **Coat buttons** (2) start in the second row and cannot be matched. Clear treats from under them
+  and they sink; one that reaches the bottom row drops out of the board.
+
+Goals: 14 doughnuts, all 5 acorns, both buttons, in 22 moves. A squirrel hops on every fourth
+move. Begging costs 10 treats or 4% of the pile, whichever is more.
+
+## 6. Third-Person Battle
 
 ### 6.1 View and controls
 
@@ -186,8 +204,8 @@ the camera.
   Fired balls bounce back down the alley. Move under one to catch it: "Fetch!" A missed ball is lost,
   but when he is down to his last ball a spare rolls in every second and a half, so he is never
   left with nothing. Shooting well means playing fetch with yourself.
-- **Treats are health.** A squirrel that reaches Chowder bites, grabs 4 treats and runs for the
-  fence. Knock it down before it gets there to take them back.
+- **Treats are health.** A squirrel that reaches Chowder bites, grabs about 4% of his treats (at
+  least 4) and runs for the fence. Knock it down before it gets there to take them back.
 - **No game over.** At zero treats Chowder is dazed for a moment and carries on.
 - **Toy weapons only.** Squirrels on the fence drop pick-ups when knocked off: the **squeaky
   chicken** (thrown; a squeak that flattens everything near it) and the **bone-a-rang** (three
@@ -203,39 +221,60 @@ the camera.
 Three waves, each introduced by one line of text: runners only; runners with throwers; everything
 at once, faster.
 
-### 6.4 The boss at the Great Oak (planned)
+### 6.4 The boss at the Great Oak
 
-The figure in the coat, three phases, about 3 minutes:
+`src/scenes/boss.js`, built on the alley fight. Same controls, one big figure in a trench coat,
+three bars at the top of the screen:
 
-1. **The coat fights back.** Arms fling acorns in spreads; "hands" (squirrels) leap out and run at
-   Chowder. Tennis balls stagger the coat.
-2. **The coat wobbles.** It lurches side to side and stomps, sending a shock ripple to jump. Hit
-   the hat to knock it loose.
-3. **The reveal.** The hat comes off: a squirrel. The coat splits and the whole stack tumbles out.
-   A scramble fight against all of them with every weapon available.
+1. **The coat fights back** (36 hits). It shuffles side to side and flings acorns: a spread of
+   three around Chowder (jump), and every third volley a wall with one gap (find the gap or jump).
+   Squirrel "hands" hop out of its pockets to be punched. Every hit shakes a treat out of it.
+2. **The coat wobbles** (54 hits). It throws once, then crouches and leaps at Chowder. A red ring
+   shows where it will land, and "JUMP!" flashes if he is inside it. After landing it is dizzy for
+   2.4 s and within reach: a punch counts double and landing on it counts four. It shakes itself
+   awake after 14 hits in one spell.
+3. **The reveal.** The coat bursts: a stack of squirrels, for one frozen second, then a scramble.
+   The one in the hat (24 hits) weaves, throws acorns in pairs and dashes in to bite. Beat him and
+   he drops the bowl and the sack (+40 treats).
 
-New toy weapons for the boss, found in crates around the oak: the **garden hose** (a short-range
-stream that pushes squirrels back), the **squeaky chicken** and the **bone-a-rang** from before,
-and the **big bark** (charges as squirrels are beaten; clears the screen).
+New toys: the **garden hose** (dropped when the coat first wobbles; hold FIRE for 6 seconds of
+water that hurts, shoves and stops acorns) and the **big bark** (a fourth button that fills as
+hits land, 14 to fill; one tap hits everything on the field and clears the acorns in the air).
 
-## 7. Tower Defence: Guard the Bowl (planned)
+## 7. Tower Defence: Guard the Bowl
 
 "Just when you think it is over": Chowder is home, the bowl is back on its mat, and every squirrel
-in the park is coming up the garden path.
+in the park is coming up the garden path. `src/scenes/defend.js`.
 
 - **View:** looking down on the garden. One winding path from the gate to the bowl.
 - **Currency:** the treats collected over the whole game. This is what all that collecting was
-  for.
-- **Defences** (tap a marked spot, pick one of four):
-  - **Sprinkler:** slows squirrels in its circle.
-  - **Tennis-ball launcher:** shoots the nearest squirrel.
-  - **Squeaky toy mine:** one loud squeak, then it needs rebuilding.
-  - **Garden gnome:** blocks the path until it is knocked over.
-- **Chowder** is on the field too: drag him anywhere on the path. He bites whatever reaches him,
-  and BARK (on a timer) stuns everything on screen.
-- **Five waves**, the last led by the squirrel in the hat. A squirrel that reaches the bowl
-  carries off 10 treats rather than ending the game; the tally at the end counts what is left.
-- **Length:** about 3 minutes.
+  for, and what is left at the end is the final score.
+- **Toys** (tap one of seven rings, pick one of four):
+
+  | Toy | Cost | What it does |
+  | --- | ---- | ------------ |
+  | Tennis-ball launcher | 60 | Shoots the squirrel furthest along, every 0.7 s |
+  | Sprinkler | 45 | Squirrels in its circle run at half speed |
+  | Squeaky chicken | 25 | Sits on the path; the first squirrel to reach it sets off a squeak that hurts and stuns everything near, then it is gone |
+  | Garden gnome | 40 | Stands on the path and blocks it until it is gnawed down |
+
+  Chowder's own launcher is set down by the bowl for free, so nobody starts with nothing.
+- **Chowder** is on the lawn too: touch or drag anywhere and he runs to the nearest bit of path
+  and bites whatever is in reach. **BARK** (every 12 s) stuns every squirrel and shoves them back.
+- **Squirrels:** runners, quick scouts, big ones carrying acorns, and in the last wave the one in
+  the hat, who kicks gnomes over.
+- **Five waves**, a 7-second breather between them. A squirrel that reaches the bowl carries off
+  10 treats (the one in the hat, 30) rather than ending the game.
+- **Balance** (robot, starting with 400 treats): building and biting ends with about 370; standing
+  still ends with about 200.
+- **Length:** 2 to 3 minutes.
+
+## 7b. The Ending
+
+`src/scenes/end.js`. Back on Maple Street: the sack is tipped into the bowl, one small squirrel
+stays behind, Chowder nudges one biscuit across, and then the card: treats in the bowl, and one to
+three paws (2 paws from 350 treats, 3 from 650; the robot player finishes with about 850). A tap skips the story to the card. "Play again"
+starts the story over. The best count is kept on the device; there is no leaderboard.
 
 ## 8. Treats: the One Number
 
@@ -252,17 +291,18 @@ Treats are the only counter in the game and they tie the genres together:
 `localStorage` key `chowders-bowl-save-v1`:
 
 ```
-{ stage, treats, balls, sound, best, finished }
+{ stage, treats, balls, sound, calm, lefty, best, finished }
 ```
 
-`stage` is the checkpoint name (`run1`, `match1`, `run2`, `battle1`, `end`, and later parts).
-"Start the story again" on the pause sheet clears everything except the sound setting, and asks
-for a second tap first.
+`stage` is the checkpoint name from the table in section 2. "Start the story again" on the pause
+sheet clears everything except the three settings and the best count, and asks for a second tap
+first.
 
 ## 10. Testing
 
 - `node tools/check.mjs` — syntax, relative paths, offline list, sprite names, rule tests.
 - `node tools/playtest.js` — a robot plays the whole game at phone size, screenshots every change
   of scene and fails on any page error. Add `--portrait` to test an upright phone, `--stage` to
-  start from a checkpoint.
+  start from a checkpoint, `--treats` to start a stage test with a set number of treats, and
+  `--plan none` to watch the tower defence without playing it.
 - Every new part gets robot support in `tools/playtest.js` in the same commit.

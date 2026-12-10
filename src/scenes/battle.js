@@ -51,11 +51,13 @@ export class BattleScene {
   layout() {
     const W = view.W, H = view.H;
     const r = view.safe.r, b = view.safe.b;
+    // Buttons under the right thumb, or mirrored under the left.
+    const bx = (d) => (view.lefty ? d + view.safe.l : W - d - r);
     this.btn = {
-      fire: { x: W - 62 - r, y: H - 62 - b, r: 38 },
-      punch: { x: W - 150 - r, y: H - 44 - b, r: 28 },
-      jump: { x: W - 52 - r, y: H - 150 - b, r: 28 },
-      bark: { x: W - 134 - r, y: H - 124 - b, r: 24 },
+      fire: { x: bx(62), y: H - 62 - b, r: 38 },
+      punch: { x: bx(150), y: H - 44 - b, r: 28 },
+      jump: { x: bx(52), y: H - 150 - b, r: 28 },
+      bark: { x: bx(134), y: H - 124 - b, r: 24 },
     };
     this.horizon = H * 0.42;
     this.near = H - 24;
@@ -82,7 +84,7 @@ export class BattleScene {
     if (inCircle(p, b.punch.x, b.punch.y, b.punch.r + 10)) { this.punch(); return; }
     if (inCircle(p, b.jump.x, b.jump.y, b.jump.r + 10)) { this.jump(); return; }
     if (this.barkMax && inCircle(p, b.bark.x, b.bark.y, b.bark.r + 8)) { this.bigBark(); return; }
-    if (p.x < view.W * 0.6 && !this.stick) this.stick = { id: p.id, ox: p.x, oy: p.y, x: p.x };
+    if ((view.lefty ? p.x > view.W * 0.4 : p.x < view.W * 0.6) && !this.stick) this.stick = { id: p.id, ox: p.x, oy: p.y, x: p.x };
   }
 
   move(p) { if (this.stick && p.id === this.stick.id) { this.stick.x = p.x; this.usedMove = true; } }
@@ -407,9 +409,9 @@ export class BattleScene {
       // The page finishes turning: the alley opens out from edge-on.
       ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
       const k = easeOut(this.intro);
-      ctx.translate(W / 2, 0); ctx.scale(Math.max(0.001, k), 1); ctx.translate(-W / 2, 0);
+      if (view.calm) ctx.globalAlpha = k; else { ctx.translate(W / 2, 0); ctx.scale(Math.max(0.001, k), 1); ctx.translate(-W / 2, 0); }
     }
-    if (this.shake > 0) ctx.translate((Math.random() - 0.5) * 30 * this.shake, (Math.random() - 0.5) * 20 * this.shake);
+    if (this.shake > 0 && !view.calm) ctx.translate((Math.random() - 0.5) * 30 * this.shake, (Math.random() - 0.5) * 20 * this.shake);
     ctx.drawImage(picture(this.backdrop), W / 2 - this.imgW / 2, this.horizon - this.imgH / 2, this.imgW, this.imgH);
     ctx.fillStyle = 'rgba(251,245,230,0.12)'; ctx.fillRect(0, 0, W, H);
     this.drawGround(ctx);
@@ -571,7 +573,8 @@ export class BattleScene {
     treatCounter(ctx, this.game.treats, this.counterPop);
     pauseButton(ctx);
     this.drawProgress(ctx);
-    if (this.msg) caption(ctx, this.msg.words, Math.min(this.msg.t * 4, (this.msg.secs - this.msg.t) * 3), 54 + view.safe.t);
+    // On a narrow screen the caption drops a line so it clears the row of tennis balls.
+    if (this.msg) caption(ctx, this.msg.words, Math.min(this.msg.t * 4, (this.msg.secs - this.msg.t) * 3), (W < 700 ? 82 : 54) + view.safe.t);
     if (this.won >= 0) return;
     // Buttons.
     const sp = this.special;
@@ -601,7 +604,7 @@ export class BattleScene {
       ctx.fillStyle = 'rgba(251,245,230,0.85)';
       ctx.beginPath(); ctx.arc(s.ox + clamp(s.x - s.ox, -44, 44), s.oy, 18, 0, 6.3); ctx.fill(); ctx.stroke();
     } else if (!this.usedMove && this.wave >= 0) {
-      hint(ctx, 'Drag here to move', 120 + view.safe.l, H - 60, this.t);
+      hint(ctx, 'Drag here to move', view.lefty ? view.W - 120 - view.safe.r : 120 + view.safe.l, H - 60, this.t);
     }
     this.drawExtraHud(ctx);
     if (!this.usedFire && (this.wave >= 0 || this.barkMax) && this.enemies.length) {

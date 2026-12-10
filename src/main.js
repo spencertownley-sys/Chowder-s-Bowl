@@ -27,6 +27,7 @@ setupInput(canvas);
 let save = loadSave();
 const game = { treats: save.treats, balls: save.balls };
 setSound(save.sound);
+view.calm = !!save.calm; view.lefty = !!save.lefty;
 
 const STAGES = ['run1', 'match1', 'run2', 'battle1', 'run3', 'run4', 'match2', 'run5', 'boss', 'defend', 'end'];
 
@@ -62,27 +63,29 @@ function start(stage, arrived) {
 
 // ---------------------------------------------------------------- pause sheet
 function pauseRows() {
-  const W = view.W, H = view.H, w = 250, h = 44, x = W / 2 - w / 2, y0 = H / 2 - 62;
+  const W = view.W, H = view.H, w = 260, h = 36, x = W / 2 - w / 2, y0 = H / 2 - 88, step = 43;
   return [
     { id: 'resume', x, y: y0, w, h, label: 'Keep playing' },
-    { id: 'sound', x, y: y0 + 54, w, h, label: save.sound ? 'Sound: on' : 'Sound: off' },
-    { id: 'restart', x, y: y0 + 108, w, h, label: confirmRestart ? 'Tap again to start over' : 'Start the story again' },
+    { id: 'sound', x, y: y0 + step, w, h, label: save.sound ? 'Sound: on' : 'Sound: off' },
+    { id: 'calm', x, y: y0 + step * 2, w, h, label: save.calm ? 'Calmer motion: on' : 'Calmer motion: off' },
+    { id: 'lefty', x, y: y0 + step * 3, w, h, label: save.lefty ? 'Buttons: left-handed' : 'Buttons: right-handed' },
+    { id: 'restart', x, y: y0 + step * 4, w, h, label: confirmRestart ? 'Tap again to start over' : 'Start the story again' },
   ];
 }
 
 function drawPause() {
   wash(ctx, '#fbf5e6', 0.8);
-  text(ctx, 'Paused', view.W / 2, view.H / 2 - 100, { size: 34 });
+  text(ctx, 'Paused', view.W / 2, view.H / 2 - 116, { size: 32 });
   for (const r of pauseRows()) {
-    panel(ctx, r.x, r.y, r.w, r.h, { r: 22, fill: r.id === 'resume' ? '#fff3c4' : PAPER });
-    text(ctx, r.label, view.W / 2, r.y + r.h / 2 + 1, { size: 20, edge: false, color: r.id === 'restart' && confirmRestart ? RED : INK });
+    panel(ctx, r.x, r.y, r.w, r.h, { r: 18, fill: r.id === 'resume' ? '#fff3c4' : PAPER });
+    text(ctx, r.label, view.W / 2, r.y + r.h / 2 + 1, { size: 19, edge: false, color: r.id === 'restart' && confirmRestart ? RED : INK });
   }
-  text(ctx, 'Your progress is saved on this device.', view.W / 2, view.H - 26, { size: 15, color: '#56617a' });
+  text(ctx, 'Your progress is saved on this device.', view.W / 2, view.H - 16, { size: 14, color: '#56617a' });
 }
 
 function setPaused(on) {
   paused = on; confirmRestart = false;
-  if (on) { pausedMusic = true; music(null); } else if (pausedMusic) { pausedMusic = false; if (scene && scene.musicName) music(scene.musicName()); else music(overlay ? 'match' : scene instanceof BattleScene ? 'battle' : scene instanceof EndScene ? 'match' : 'run'); }
+  if (on) { pausedMusic = true; music(null); } else if (pausedMusic) { pausedMusic = false; if (scene && scene.musicName) music(scene.musicName()); else music(overlay ? 'match' : scene instanceof BattleScene ? 'battle' : 'run'); }
 }
 
 // ---------------------------------------------------------------- input router
@@ -95,6 +98,13 @@ setInputTarget({
         if (p.x < r.x || p.x > r.x + r.w || p.y < r.y || p.y > r.y + r.h) continue;
         if (r.id === 'resume') setPaused(false);
         else if (r.id === 'sound') { save.sound = !save.sound; setSound(save.sound); writeSave(save); if (save.sound) sfx('bark'); }
+        else if (r.id === 'calm') { save.calm = view.calm = !save.calm; writeSave(save); sfx('swap'); }
+        else if (r.id === 'lefty') {
+          save.lefty = view.lefty = !save.lefty; writeSave(save); sfx('swap');
+          // Buttons move straight away, so the change shows behind the sheet.
+          if (scene && scene.resize) scene.resize();
+          if (overlay && overlay.resize) overlay.resize();
+        }
         else if (confirmRestart) { paused = false; pausedMusic = false; confirmRestart = false; dir.restart(); } else confirmRestart = true;
         return;
       }

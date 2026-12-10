@@ -60,9 +60,9 @@ export class MatchScene {
     const W = view.W, H = view.H;
     this.cs = Math.min(46, Math.floor((H - 52) / ROWS));
     this.bw = this.cs * COLS; this.bh = this.cs * ROWS;
-    this.bx = Math.round(W / 2 - this.bw / 2 + 24);
+    this.bx = Math.round(W / 2 - this.bw / 2 + (view.lefty ? -24 : 24));
     this.by = Math.round((H - this.bh) / 2 + 14);
-    this.barkBtn = { x: Math.min(W - 52 - view.safe.r, this.bx + this.bw + 62), y: H - 70, r: 34 };
+    this.barkBtn = { x: view.lefty ? Math.max(52 + view.safe.l, this.bx - 62) : Math.min(W - 52 - view.safe.r, this.bx + this.bw + 62), y: H - 70, r: 34 };
   }
 
   resize() {
@@ -435,7 +435,7 @@ export class MatchScene {
 
   drawSide(ctx) {
     const H = view.H, cs = this.cs;
-    const lx = Math.max(70 + view.safe.l, this.bx - 86);
+    const lx = view.lefty ? Math.min(view.W - 70 - view.safe.r, this.bx + this.bw + 86) : Math.max(70 + view.safe.l, this.bx - 86);
     // Goals and moves on a little card.
     const gap = this.goals.length > 2 ? 26 : 30, cardH = 58 + this.goals.length * gap;
     panel(ctx, lx - 54, this.by - 2, 108, cardH, { r: 12 });
@@ -460,7 +460,7 @@ export class MatchScene {
     const halo = ctx.createRadialGradient(lx, cy - 30, 6, lx, cy - 30, 60);
     halo.addColorStop(0, 'rgba(255,252,240,0.9)'); halo.addColorStop(1, 'rgba(255,252,240,0)');
     ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(lx, cy - 30, 60, 0, 6.3); ctx.fill();
-    draw(ctx, pose, lx, cy + (pose === 'beg' ? Math.sin(this.t * 10) * 1.5 : 0), ch);
+    draw(ctx, pose, lx, cy + (pose === 'beg' ? Math.sin(this.t * 10) * 1.5 : 0), ch, view.lefty ? { flip: true } : undefined);
     if (this.hintMove) {
       // The scent trail from his nose to the move.
       const p = this.cellXY(this.hintMove[0]);

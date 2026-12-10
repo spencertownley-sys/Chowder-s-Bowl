@@ -7,6 +7,9 @@ import { clamp } from './util.js';
 export const view = {
   W: 780, H: 360, scale: 1, rotated: false, dpr: 1, ox: 0, oy: 0,
   safe: { l: 0, r: 0, t: 0, b: 0 },
+  // Two comfort settings from the pause sheet. calm: no screen shake or page-turn squeeze.
+  // lefty: thumbs swapped, so the busy buttons sit under the left hand.
+  calm: false, lefty: false,
 };
 
 let canvas, ctx, onResize;

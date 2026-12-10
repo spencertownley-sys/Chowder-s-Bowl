@@ -9,7 +9,7 @@ import { clamp, lerp, easeOut, easeOutBack, rng } from '../core/util.js';
 import { G } from '../data/level.js';
 
 const CARD_AT = 11;                 // seconds of story before the tally (a tap skips ahead)
-export const PAWS = [0, 450, 800];  // treats needed for one, two and three paws
+export const PAWS = [0, 350, 650];  // treats needed for one, two and three paws
 const PRAISE = ['A good dog.', 'A very good dog.', 'The best dog. Obviously.'];
 const LINES = [
   [0.5, 3.6, 'The bowl is home, and full to the brim.'],

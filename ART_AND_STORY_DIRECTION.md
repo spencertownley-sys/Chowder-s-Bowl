@@ -134,22 +134,28 @@ The robot playtest screenshots are checked against these rules after every chang
 | Chowder, side view | 4-frame gallop, jump, fall, slide, sleep, bark, stumble, beg, sniff, stand |
 | Chowder, from behind | idle, run, lean, punch, jump, hit (with the launcher harness) |
 | Cast | Thief (run, front, climbing), squirrels (6 poses) |
+| Boss | The coat with arms raised, the coat bursting, the stack of squirrels, the squirrel in the hat, the empty coat |
 | Treats | bone, bacon, cheese, paw biscuit, fish, doughnut, tennis ball, bone-a-rang |
-| Props | bin, hydrant, crate, gnome, hurdle, mailbox, hedge, bowl, sack, puddle, plank, awning, branch, acorn, cushion, launcher, squeaky chicken, zoomies tag, sprinkler, skateboard |
-| Scenery | two houses, two trees, fence, lamp, bush, laundry line, oak, bench, fountain, kiosk, wall, basket lamp, tulips, bandstand, title sign |
-| Backgrounds | Maple Street, the park, the alley arena, the ground strip |
+| Props | bin, hydrant, crate, gnome, hurdle, mailbox, hedge, bowl, sack, puddle, plank, awning, branch, acorn, cushion, launcher, squeaky chicken, zoomies tag, sprinkler, skateboard, barrel, cart, bunting, stepping stone, goose, garden hose, hollow stump, stall awning |
+| Scenery | two houses, two trees, fence, lamp, bush, laundry line, oak, bench, fountain, kiosk, wall, basket lamp, tulips, bandstand, title sign, two market stalls, townhouse, clock tower, willow, reeds, rowing boat, bridge |
+| Backgrounds | Maple Street, the park, the alley arena, the ground strip, market street, the riverside, the Great Oak arena, the garden from above |
 
-Cost so far: 24.5 Higgsfield credits for 18 paintings.
+Total cost: 32 Higgsfield credits for 25 paintings (24.5 for the first 18, then 7.5 for the seven
+Area 2 paintings, against a Gate 2 allowance of 40 more).
 
-### 4.5 Still to paint for the full game (estimate: 14 to 18 paintings, about 25 credits)
+### 4.5 What was not painted, and what stands in
 
-- Backgrounds: market street, riverside, the Great Oak arena, the garden from above (finale), home
-  at dinner time (ending).
-- Scenery and props: market stalls, barrels, carts, stepping stones, geese, the hollow stump.
-- Characters: the coat as a boss (three states), the squirrel in the hat, squirrels tumbling out,
-  Chowder from above for the finale, Chowder eating.
-- Defences: sprinkler, launcher on a stand, squeaky mine, gnome (from above).
-- Treat board: acorn blocker (whole, cracked), bowl lid.
+The full game was finished with seven new paintings instead of the fourteen to eighteen estimated.
+These were drawn in code or reused instead:
+
+- **Chowder from above** (tower defence): the side-view drawings are used on the top-down lawn,
+  like paper cut-outs, with a pale patch under him.
+- **Toys from above:** the existing sprinkler, launcher (on a crate), squeaky chicken and gnome.
+- **The garden path, the mat, water, the scent trail, coat buttons, the hose stream:** drawn in
+  code.
+- **Cracked acorn:** the whole acorn with a crack line drawn over it.
+- **Home at dinner time:** the ending is staged on Maple Street with the house, cushion, bowl and
+  sack already painted.
 
 ## 5. Storyline
 
@@ -175,14 +181,14 @@ the whole bag of treats over a shoulder.
 
 5. **Market street.** Chowder follows his nose through the market at golden hour.
 6. **The riverside.** The scent runs along the river, over stepping stones, past angry geese.
-7. **The squirrels' stash.** A hollow stump crammed with stolen treats and acorns. Under it all,
-   the lid of his bowl, and a trail of coat buttons.
+7. **The squirrels' stash.** A hollow stump crammed with stolen treats and acorns, and two
+   buttons off a trench coat. The trail leads on.
 8. **The Great Oak.** Chowder corners the thief. The fight knocks the hat off: a squirrel. The coat
    bursts: squirrels, all the way down. Chowder takes back his bowl.
-9. **Guard the bowl.** Just when it seems to be over: Chowder carries the bowl home, and every
+9. **Guard the bowl.** Just when it seems to be over: the bowl is home on its mat, and every
    squirrel in the park comes up the garden path after it. He defends his dinner.
-10. **Home.** The last squirrel gives up. A hand fills the bowl. Chowder eats. A single squirrel on
-    the fence gets one biscuit, pushed over by a black nose. The end.
+10. **Home.** The squirrels give up. The sack is tipped into the bowl. One small squirrel stays
+    behind, looking hungry, and gets one biscuit, pushed over by a black nose. The end.
 
 ### 5.4 How the story is told
 

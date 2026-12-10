@@ -102,10 +102,13 @@ export function caption(ctx, str, alpha, y) {
   ctx.save();
   ctx.globalAlpha = Math.min(1, alpha);
   ctx.font = `19px ${FONT}`;
-  const w = ctx.measureText(str).width + 36;
+  // A long line on a narrow screen is set a little smaller rather than running off the paper.
+  const raw = ctx.measureText(str).width, room = view.W - 56 - view.safe.l - view.safe.r;
+  const size = raw > room ? Math.max(14, Math.floor(19 * room / raw)) : 19;
+  const w = raw * (size / 19) + 36;
   const cy = y || 58 + view.safe.t;
   panel(ctx, view.W / 2 - w / 2, cy - 17, w, 34, { r: 17 });
-  text(ctx, str, view.W / 2, cy + 1, { size: 19, edge: false });
+  text(ctx, str, view.W / 2, cy + 1, { size, edge: false });
   ctx.restore();
 }
 

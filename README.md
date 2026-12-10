@@ -15,11 +15,15 @@ there is.
 - **Treat board:** drag a treat onto its neighbour to line up three.
 - **Fight:** left thumb moves; FIRE, PUNCH and JUMP on the right. Catch your own tennis balls to
   reload.
+- **Guard the bowl:** tap a ring to set up a toy, drag Chowder along the path, tap BARK.
+
+The whole story takes about 15 minutes. The pause button has a sound switch, calmer motion, and
+left-handed buttons.
 
 Your progress is saved on your device. To install it like an app, use "Add to Home Screen" in your
 browser's menu; after that it also works offline.
 
-On a computer: Space jumps, Down slides, arrows move, X punches, Esc pauses.
+On a computer: Space jumps, Down slides, arrows move, X punches, B barks, Esc pauses.
 
 ## Start here (for developers)
 
@@ -35,19 +39,22 @@ On a computer: Space jumps, Down slides, arrows move, X punches, Esc pauses.
 
 ## Status
 
-**First playable slice** (awaiting Gate 2 approval):
+**The full game is built and live:**
 
 - [x] The first 60 seconds
 - [x] Maple Street run
 - [x] The torn sack (match-three)
 - [x] The park run
 - [x] The alley fight (third-person)
-- [x] Save and resume, pause, sound switch, install and offline
-- [ ] Area 2: market street and riverside runs
-- [ ] The squirrels' stash (match-three with blockers)
-- [ ] The Great Oak boss and the reveal
-- [ ] Guard the bowl (tower defence)
-- [ ] The ending
+- [x] Market street and riverside runs
+- [x] The squirrels' stash (match-three with acorns and coat buttons)
+- [x] The Great Oak boss and the reveal
+- [x] Guard the bowl (tower defence)
+- [x] The ending, with a treat count and one to three paws
+- [x] Save and resume, pause, sound switch, calmer motion, left-handed buttons, install and offline
+
+Not yet done: nobody has played it on a real phone. Difficulty and thumb reach were tuned with a
+robot player and screenshots.
 
 ## Development
 
@@ -60,7 +67,8 @@ cd .. && python3 -m http.server 8765
 
 Then open `http://localhost:8765/Chowder-s-Bowl/`.
 
-Add `?stage=match1` (or `run2`, `battle1`, `end`) to the address to jump to a checkpoint.
+Add `?stage=match1` (or `run2`, `battle1`, `run3`, `run4`, `match2`, `run5`, `boss`, `defend`,
+`end`) to the address to jump to a checkpoint.
 
 **Checks (no browser needed):**
 
@@ -74,8 +82,10 @@ node tools/check.mjs
 node tools/playtest.js --out playtest-shots
 ```
 
-Options: `--portrait` (upright phone), `--stage run2` (start from a checkpoint), `--speed 3`
-(faster), or pass the live address as the first argument to test the published game.
+Options: `--portrait` (upright phone), `--stage run2` (start from a checkpoint), `--until boss`
+(stop at a checkpoint), `--speed 3` (faster), `--treats 400` (start a stage test with that many
+treats), `--plan none` (watch the tower defence without playing), or pass the live address as the
+first argument to test the published game.
 
 **Rebuilding the art** (needs Python 3 with Pillow, NumPy and SciPy):
 

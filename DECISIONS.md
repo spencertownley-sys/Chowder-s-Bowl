@@ -1,8 +1,9 @@
 # Chowder's Bowl — Decisions Log
 
-Every judgment call made while building, with the reason. Newest sections at the bottom. Items
-marked **(open at Gate 2)** are choices made so the slice could be built; they are listed again in
-the Gate 2 message and can still be changed cheaply.
+Every judgment call made while building, with the reason. Items marked **(open at Gate 2)** were
+choices made so the slice could be built; all of them were confirmed at Gate 2 (see "Gate 2"
+below). Everything decided during the hands-off build of the rest of the game is under "After
+Gate 2", just above "Fixes worth remembering".
 
 ---
 
@@ -187,6 +188,164 @@ file list, sprite names, rule tests, and the robot playtest.
 `ART_AND_STORY_DIRECTION.md`, `UI_UX_NOTES.md`, `README.md`, plus this log. No API document
 (answer 13; and there is no API).
 
+## Gate 2 (first playable build) — 10 December 2026
+
+The owner replied "Approved" to the Gate 2 message, taking all nineteen proposed picks:
+
+1. Higgsfield for the remaining art, up to 40 more credits.
+2. Weapons stay toys.
+3. The thief stays visible from the first second.
+4. The alley skirmish stays, and the boss follows later.
+5. Stumbles cost about 5% of the treats carried (at least 3); squirrel bites about 4%, won back by
+   beating that squirrel.
+6. Run controls stay as they are.
+7. Area 2 places: market street at golden hour, the riverside, a stash in a hollow stump, the
+   Great Oak.
+8. Second match-three with acorn blockers and something to bring to the bottom.
+9. Boss in three phases: acorns, wobble and stomp, the reveal and a scramble.
+10. Tower defence in the garden: sprinklers, ball launchers, squeaky mines, gnomes; drag Chowder;
+    five waves; a squirrel at the bowl takes 10 treats.
+11. Ending: the bowl is filled, one biscuit is shared, a treat count and one to three paws, no
+    leaderboard.
+12. Music stays, with an off switch.
+13. An upright phone gets the picture turned on its side.
+14. Pause sheet gains "calmer motion" and "swap sides".
+15. Painted Chowder is kept as he is.
+16. Caption tone stays.
+17. About 15 minutes in total.
+18. Each finished part goes straight to the live link with no review step.
+19. Art sources and the robot's address shortcut stay in the repository and the live game.
+
+## After Gate 2 (hands-off build)
+
+### Area 2 runs
+
+**D47. Area 2 reuses the Area 1 structure:** run, puzzle stop, run, fight. One `RunScene` class
+drives both from a small table of areas. Less code, and the second half feels familiar but
+harder.
+
+**D48. No thief to chase in Area 2; a scent trail instead.** The thief escaped at the alley, so
+green scent curls are drawn ahead of Chowder and the opening line is "The thief got away. His
+smell did not." It keeps the "why am I running" answer on screen without bringing the coat back
+before the boss.
+
+**D49. Market hazards: rolling barrels, bouncy awnings, carts, bunting.** Barrels roll toward
+Chowder (jump them, or smash them by landing on them or with zoomies). Awnings throw him up to a
+high arc of treats. "Wet paint" from the plan was dropped: a slippery landing is hard to read on a
+phone and hard to be fair about.
+
+**D50. The river is crossed on rafts of three stones, 200 units wide, not single stepping
+stones.** Single 84-unit stones were tried first; a floated jump overshot them and it felt like
+luck. The wide raft catches both a plain jump and a floated one.
+
+**D51. Falling in the river is a stumble, not a pit.** Chowder wades: one stumble, a splash,
+slower going to the far bank. Keeps D14 (no pits, no restarts).
+
+**D52. Geese can be slid under or landed on.** Sliding is the taught answer; landing on one is a
+bounce and a honk, for players who jump at everything.
+
+**D53. Stumble cost formula:** `max(3, 5% of treats)`, capped at what he has. Bite: `max(4, 4%)`.
+Begging in the puzzle: `max(10, 4%)`. Fixed costs had stopped mattering by Area 2.
+
+**D54. A separate 27-second dash to the Great Oak** sits between the second puzzle and the boss,
+at the highest speed in the game and with a dusk tint, so the boss does not start cold from a
+puzzle.
+
+### Second match-three
+
+**D55. Coat buttons instead of the "bowl lid".** A dog bowl has no lid, and buttons off a trench
+coat point at the thief. Same mechanic: bring them to the bottom row and they drop out.
+
+**D56. Five treat kinds, not six.** A simulated player needed a median of about 50 moves with six
+kinds and top-row buttons. Doughnuts replace fish instead of joining them.
+
+**D57. Board 2 numbers:** 5 acorns (two cracks each), 14 doughnuts, 2 buttons starting in the
+second row, 22 moves, a squirrel every fourth move. A thinking simulated player finishes in a
+median of 17 moves; a random one in 44. Begging covers the gap, so nobody is stuck.
+
+**D58. Acorns crack from a match beside them or a bone-a-rang sweep, never from a swap.** They
+cannot be moved at all. Simple to explain in one caption.
+
+### Boss
+
+**D59. The boss is a subclass of the alley fight** (`BossScene extends BattleScene`). Same
+controls, ball physics and Chowder; only the enemy and the flow change. The alley fight gained a
+few hooks for it.
+
+**D60. Three phases with one clear rule each:** dodge the acorns; jump the stomp and punch while
+it is dizzy; chase the one in the hat. The plan's "hit the hat to knock it loose" was dropped: aim
+that fine is not possible with a drag-to-move thumb.
+
+**D61. The stomp is telegraphed twice:** a red ring where it will land, and the word "JUMP!" over
+Chowder if he is inside it. Walking out of the ring also works.
+
+**D62. The coat can only take 14 hits per dizzy spell.** Without this the robot emptied the whole
+second bar in one spell. With it the phase lasts three or four stomps.
+
+**D63. Boss toughness: 36, 54 and 24 hits** for the three bars, after robot runs. The robot (a
+sharp shot) wins in about a minute; a person should take closer to two.
+
+**D64. Every hit on the coat shakes out a treat,** and the hat squirrel drops the sack (+40). The
+boss should feel like getting the treats back, not like spending them.
+
+**D65. New toys: the garden hose and the big bark.** The hose is 6 seconds of held water that
+hurts, shoves and stops acorns. The big bark is a fourth button that fills with hits. The plan's
+"crates around the oak" became simple drops: fewer things to aim at.
+
+**D66. No squirrel face before the burst.** In the second phase the coat only wobbles and the
+caption says "Something inside is squeaking..."; the hands that hop out of its pockets are just
+more squirrels, as in the alley.
+
+### Tower defence
+
+**D67. No new paintings for the garden's contents.** Side-view squirrels, toys and Chowder stand
+on the top-down lawn like paper cut-outs. It saved about ten paintings and reads clearly.
+
+**D68. Tap a ring, pick one of four.** No drag-and-drop building, no upgrades, no selling. Four
+toys with one word each (shoots, slows, bang!, blocks).
+
+**D69. Chowder's own launcher starts by the bowl for free.** A player who arrives with no treats
+still has something, and it shows what a toy does before the first purchase.
+
+**D70. What is left is the score.** Toys cost treats and treats are the final count, so building
+is a real choice. Balanced so that playing properly ends about level (400 treats in, about 370
+out) and ignoring it loses about half.
+
+**D71. Chowder bites lightly (1 hit every 0.35 s).** At first he bit hard enough to win alone
+while standing still, which made the toys pointless.
+
+**D72. The one in the hat kicks gnomes over.** Otherwise a wall of gnomes trivialises the last
+wave.
+
+**D73. Squirrels come in five waves of 8, 11, 17, 21 and 25,** with a 7-second breather. Runners
+(3 hits), scouts (2, fast), big ones (10, slow), the hat (80).
+
+**D74. The cut to home is a caption, not a run.** "Home! The bowl is back on its mat." A third
+run home was cut to keep the game near 15 minutes.
+
+### Ending and extras
+
+**D75. The ending is staged on Maple Street with art already painted.** The sack is tipped into
+the bowl rather than a hand filling it: the person stays unnamed and unseen, as chosen at Gate 1.
+
+**D76. Paw rating: 1 paw always, 2 from 350 treats, 3 from 650.** The robot, a careful player,
+finishes a full run with about 850 treats and 12 stumbles; three paws is set at about three
+quarters of that. The card says what the next paw needs.
+
+**D77. A personal best is kept on the device** ("Best before today"). Not a leaderboard, not a
+reason-to-return system; one number.
+
+**D78. "Swap sides" is worded "Buttons: left-handed / right-handed"** on the pause sheet. In the
+puzzle the whole layout mirrors, so the BARK button stays under the busy thumb.
+
+**D79. "Calmer motion" removes screen shake, the page-turn squeeze between scenes, and speed
+lines.** There is no slow motion in the game to remove.
+
+**D80. Three more tunes** (boss, garden, home), made the same way as the first three.
+
+**D81. Art spend after Gate 2: 7.5 credits for seven paintings** (market, river, oak arena,
+garden, one prop sheet, one scenery sheet, one boss sheet), against an allowance of 40.
+
 ## Fixes worth remembering
 
 - The game failed to start because the screen set-up called its resize callback before later
@@ -197,3 +356,8 @@ file list, sprite names, rule tests, and the robot playtest.
   pose.
 - The treat icon overlapped the tally on the closing card; the icon is now placed from the
   measured width of the text.
+- The second puzzle's test failed because the test's player always took the first move it found
+  (top-left), so buttons on the right never fell. The test now picks moves at random.
+- The offline list missed the four new background pictures; the check script caught it.
+- The end card showed one paw for 612 treats in a test, because the rating was worked out before
+  the test set the treats. It is now worked out when the card appears.

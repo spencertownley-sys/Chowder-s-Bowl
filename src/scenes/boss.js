@@ -39,7 +39,7 @@ export class BossScene extends BattleScene {
     this.king = null;
     this.helpers = 5;
     this.coatAt = null; this.loot = null; this.ripple = null;
-    this.say('The thief turns under the Great Oak. Aim for the coat!', 3.6);
+    this.say('The thief turns to fight. Aim for the coat!', 3.6);
     music('boss');
   }
 
