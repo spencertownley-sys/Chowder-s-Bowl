@@ -7,7 +7,7 @@ import { draw, picture, spriteW, frame } from '../core/assets.js';
 import { sfx, music } from '../core/audio.js';
 import { text, caption, hint, treatCounter, pauseButton, INK, PAPER } from '../core/ui.js';
 import { clamp, lerp, easeOut, rng } from '../core/util.js';
-import { G, SPEED1, SPEED2, START_X, HURDLES, buildLevel, buildScenery } from '../data/level.js';
+import { G, SPEED1, SPEED2, SPEED3, SPEED4, SPEED5, START_X, HURDLES, WAKE_DIST, ROLL_SPEED, GOOSE_SPEED, buildLevel, buildLevel2, buildScenery } from '../data/level.js';
 
 const CH = 0.25;        // Chowder's painted pixels -> game units
 const GRAV = 2000;
@@ -21,13 +21,31 @@ const CUES = {
   stomp: { side: 'right', words: 'Jump ON the squirrel' },
   crate: { side: 'right', words: 'Jump up and bonk the box' },
   float: { side: 'right', words: 'Keep holding JUMP to float on your ears' },
+  roller: { side: 'right', words: 'JUMP the barrel, or land on it' },
+  bounce: { side: 'right', words: 'Jump onto the awning. Boing!' },
+  goose: { side: 'left', words: 'SLIDE under the goose' },
+  stones: { side: 'right', words: 'Hop the stones. Hold JUMP to float' },
 };
+
+// The two halves of the story. Each is one continuous world with a match-three
+// stop in the middle and a fight at the far end.
+const AREAS = {
+  1: { id: 1, build: buildLevel, first: 'run1', matchStage: 'match1', afterStage: 'run2', next: 'battle1', board: 1,
+    speed0: SPEED1, speed1: SPEED2, bgs: ['bg_street', 'bg_park'] },
+  2: { id: 2, build: buildLevel2, first: 'run3', matchStage: 'match2', afterStage: 'run5', next: 'boss', board: 2,
+    speed0: SPEED3, speed1: SPEED5, bgs: ['bg_market', 'bg_river'] },
+};
+const AREA2_STAGES = ['run3', 'run4', 'match2', 'run5'];
+
+// What a stumble costs: about a twentieth of what he is carrying, and never less than 3.
+export const stumbleCost = (treats) => Math.min(treats, Math.max(3, Math.round(treats * 0.05)));
 
 export class RunScene {
   constructor(game, dir, start) {
     this.game = game;
     this.dir = dir;
-    this.level = buildLevel();
+    const A = this.area = AREAS[AREA2_STAGES.includes(start) ? 2 : 1];
+    this.level = A.build();
     this.scenery = buildScenery(this.level);
     this.ents = this.level.ents;
     this.i0 = 0;
@@ -39,7 +57,7 @@ export class RunScene {
     };
     this.thief = { x: START_X + 118, mode: 'sneak', t: 0 };
     this.t = 0; this.stateT = 0;
-    this.speed = SPEED1;
+    this.speed = A.speed0;
     this.gap = 0.4;
     this.parts = []; this.acorns = []; this.pile = []; this.pops = [];
     this.used = { jump: 0, slide: 0 };
@@ -51,14 +69,22 @@ export class RunScene {
     this.state = 'sleep';
     this.allowPause = true;
     const L = this.level;
-    if (start === 'match1' || start === 'run2') {
-      this.c.x = L.spillX - 70;
-      this.thief.x = L.spillX + 150; this.thief.mode = 'tug';
-      this.spilled = true;
+    if (A.id === 2) {
+      // The thief is out of sight until the Great Oak; Chowder already has his launcher.
+      this.thief.hidden = true; this.thief.x = 1e9;
       this.used.jump = this.used.slide = 9;
-      if (start === 'match1') { this.state = 'spill'; this.stateT = 1.0; this.makePile(true); } else { this.state = 'resume'; }
-      while (this.i0 < this.ents.length && this.ents[this.i0].x < this.c.x - 400) this.i0++;
+      this.c.gear = true;
+      this.state = 'sniff';
+      if (start === 'run4') { this.c.x = L.riverX + 10; this.passedRiver = true; this.speed = SPEED4; this.state = 'run'; this.c.speedK = 0.4; }
     }
+    if (start === A.matchStage || start === A.afterStage) {
+      this.c.x = L.spillX - 70;
+      if (A.id === 1) { this.thief.x = L.spillX + 150; this.thief.mode = 'tug'; }
+      this.spilled = true; this.passedRiver = true;
+      this.used.jump = this.used.slide = 9;
+      if (start === A.matchStage) { this.state = 'spill'; this.stateT = 1.0; this.spillSaid = true; if (A.id === 1) this.makePile(true); } else { this.state = 'resume'; }
+    }
+    while (this.i0 < this.ents.length && this.ents[this.i0].x < this.c.x - 400) this.i0++;
     // The painted title sign stands at the right edge of the very first screen.
     const sign = this.ents.find((e) => e.type === 'title');
     if (sign) sign.x = START_X + view.W * 0.74 - 118;
@@ -107,7 +133,7 @@ export class RunScene {
     c.slide = true; c.slideT = 0;
     this.used.slide++;
     sfx('slide');
-    if (this.cue && (this.cue.kind === 'slide' || this.cue.kind === 'dig')) this.cue.done = true;
+    if (this.cue && ['slide', 'dig', 'goose'].includes(this.cue.kind)) this.cue.done = true;
   }
 
   // ------------------------------------------------------------ story beats
@@ -139,7 +165,7 @@ export class RunScene {
   afterMatch() {
     this.state = 'resume'; this.stateT = 0;
     this.pile.length = 0;
-    this.dir.checkpoint('run2');
+    this.dir.checkpoint(this.area.afterStage);
   }
 
   // ------------------------------------------------------------ rewards and knocks
@@ -157,9 +183,9 @@ export class RunScene {
     const c = this.c;
     if (c.hurt > 0 || c.zoom > 0) return;
     c.hurt = 1.3; c.speedK = 0.35; c.slide = false;
-    const lose = Math.min(3, this.game.treats);
+    const lose = stumbleCost(this.game.treats);
     this.game.treats -= lose;
-    for (let i = 0; i < lose; i++) {
+    for (let i = 0; i < Math.min(lose, 10); i++) {
       this.parts.push({ sprite: 't_bone', x: c.x, y: c.y - 30, vx: -120 - this.rand() * 160, vy: -260 - this.rand() * 120, g: 900, life: 0.9, h: 14, rot: this.rand() * 6, spin: 8 });
     }
     this.gap = Math.min(1, this.gap + 0.3);
@@ -204,8 +230,18 @@ export class RunScene {
         if (this.stateT > 0.18) this.thief.x += 330 * dt;
         if (this.stateT > 0.8) { this.state = 'run'; this.thief.mode = 'run'; music('run'); }
         break;
+      case 'sniff':
+        // Area 2 opens with a nose to the ground, then he is off.
+        if (this.stateT < 0.1 && !this.msg) this.say('The thief got away. His smell did not. Follow that nose!', 3);
+        if (this.stateT > 1.5) { this.state = 'run'; c.speedK = 0.4; sfx('bark'); }
+        break;
       case 'run':
         this.runUpdate(dt);
+        if (this.area.id === 2 && !this.passedRiver && c.x >= L.riverX) {
+          this.passedRiver = true; this.speed = SPEED4;
+          this.dir.checkpoint('run4');
+          this.say('The scent runs down to the river.', 2.6);
+        }
         if (!this.spilled && c.x >= L.spillX - 240) {
           this.spilled = true; this.state = 'spill'; this.stateT = 0; this.cue = null;
           this.releaseAll();
@@ -215,25 +251,44 @@ export class RunScene {
         break;
       case 'spill': {
         this.coast(dt, L.spillX - 70);
-        if (this.pile.length === 0 && this.stateT > 0.2) {
-          this.makePile(false); sfx('crate'); this.shake = 0.2;
-          this.say("The sack tore! Chowder's treats are everywhere.", 3);
+        if (!this.spillSaid && this.stateT > 0.2) {
+          this.spillSaid = true;
+          if (this.area.id === 1) {
+            this.makePile(false); sfx('crate'); this.shake = 0.2;
+            this.say("The sack tore! Chowder's treats are everywhere.", 3);
+          } else {
+            sfx('dig');
+            this.say("A hollow stump, stuffed with Chowder's treats!", 3);
+          }
         }
         if (this.stateT > 1.7 && Math.abs(c.x - (L.spillX - 70)) < 4) {
           this.state = 'board'; this.stateT = 0;
-          this.dir.openMatch();
+          this.dir.openMatch(this.area.board, this.area.matchStage);
         }
         break;
       }
       case 'board':
         break;
       case 'resume':
-        if (this.stateT < 0.1 && !this.msg) { this.say("He's loose! After him!", 2.2); sfx('bark'); this.thief.mode = 'run'; }
-        this.thief.x += 380 * dt;
-        if (this.stateT > 0.7) { this.state = 'run'; this.speed = SPEED2; c.speedK = 0.6; music('run'); }
+        if (this.stateT < 0.1 && !this.msg) {
+          sfx('bark');
+          if (this.area.id === 1) { this.say("He's loose! After him!", 2.2); this.thief.mode = 'run'; } else this.say('Coat buttons! The trail leads to the Great Oak.', 2.8);
+        }
+        if (this.area.id === 1) this.thief.x += 380 * dt;
+        if (this.stateT > 0.7) { this.state = 'run'; this.speed = this.area.speed1; c.speedK = 0.6; music('run'); }
         break;
       case 'alley': {
         this.coast(dt, L.alleyX - 40);
+        if (this.area.id === 2) {
+          // Cornered: the thief is waiting under the oak.
+          if (this.stateT > 0.5 && this.thief.hidden) {
+            this.thief.hidden = false; this.thief.x = L.alleyX + 150; this.thief.mode = 'front'; this.thief.t = 0;
+            sfx('bark');
+            this.say('Cornered at the Great Oak! The thief turns to fight.', 2.6);
+          }
+          if (this.stateT > 3.0) { this.state = 'swing'; this.stateT = 0; sfx('page'); }
+          break;
+        }
         if (this.stateT > 0.5 && this.thief.mode !== 'climb') {
           this.thief.mode = 'climb'; this.thief.t = 0;
           this.say('A dead end! The thief scrambles over the fence...', 2.4);
@@ -247,7 +302,7 @@ export class RunScene {
         break;
       }
       case 'swing':
-        if (this.stateT > 0.4) { this.state = 'done'; this.dir.go('battle1'); }
+        if (this.stateT > 0.4) { this.state = 'done'; this.dir.go(this.area.next); }
         break;
     }
     const target = c.x - view.W * 0.26;
@@ -281,6 +336,7 @@ export class RunScene {
     }
     if (c.hurt > 0) c.hurt -= dt;
     c.zoom = 0;
+    if (this.area.id !== 1) return;
     const cap = this.state === 'spill' ? this.level.spillX + 150 : this.level.alleyX + 240;
     this.thief.x = Math.min(this.thief.x + 300 * dt, cap);
     if (this.state === 'spill' && this.thief.x >= cap) this.thief.mode = 'tug';
@@ -303,7 +359,7 @@ export class RunScene {
       c.slide = false; c.glide = 0.6; c.fast = false;
       this.used.jump++;
       sfx('jump');
-      if (this.cue && ['jump', 'stomp', 'crate', 'float'].includes(this.cue.kind)) this.cue.done = true;
+      if (this.cue && ['jump', 'stomp', 'crate', 'float', 'roller', 'bounce', 'stones'].includes(this.cue.kind)) this.cue.done = true;
     }
     c.prevY = c.y;
     if (!c.ground) {
@@ -327,9 +383,23 @@ export class RunScene {
     }
 
     // The thief keeps just ahead, until the story stops him.
-    const cap = this.spilled ? L.alleyX + 240 : L.spillX + 150;
-    this.thief.x = Math.min(c.x + W * (0.5 + 0.1 * this.gap), cap);
-    this.thief.mode = this.thief.x >= cap ? (this.spilled ? 'run' : 'tug') : 'run';
+    if (this.area.id === 1) {
+      const cap = this.spilled ? L.alleyX + 240 : L.spillX + 150;
+      this.thief.x = Math.min(c.x + W * (0.5 + 0.1 * this.gap), cap);
+      this.thief.mode = this.thief.x >= cap ? (this.spilled ? 'run' : 'tug') : 'run';
+    }
+
+    // The river: wading is slow and costs a stumble. Stones and ears keep him dry.
+    const wet = c.ground && !c.plat && c.zoom <= 0 && L.water.some((z) => c.x > z.x0 + 6 && c.x < z.x1 - 6);
+    if (wet) {
+      if (!c.wet) {
+        c.wet = true; sfx('slide');
+        this.dust(c.x, G - 2, 14, 'rgba(120,160,205,0.85)');
+        if (c.hurt <= 0) { this.stumble(); this.pops.push({ words: 'splash!', x: c.x + 30, y: G - 84, t: 0, size: 20, color: '#3f6f9f' }); }
+      }
+      c.speedK = Math.min(c.speedK, 0.62);
+      c.slide = false;
+    } else c.wet = false;
 
     const top = c.y - (c.slide ? 22 : 44);
     const stompable = (eTop) => c.vy > 0 && c.prevY <= eTop + 9;
@@ -343,7 +413,7 @@ export class RunScene {
       switch (e.type) {
         case 'treat': {
           if (e.x > this.thief.x - 16) break;      // not dropped yet
-          if (e.born === undefined) e.born = this.t;
+          if (e.born === undefined) e.born = this.area.id === 1 ? this.t : -9;
           const reach = c.zoom > 0 ? 80 : 24;
           const dy = e.y - (c.y - 24);
           if (Math.abs(dx) < reach && Math.abs(dy) < (c.zoom > 0 ? 130 : 30)) { e.gone = true; this.give(1, e.x, e.y); }
@@ -373,7 +443,7 @@ export class RunScene {
           break;
         }
         case 'over': {
-          const w = e.sprite === 'laundry' ? 172 : 104;
+          const w = e.sprite === 'laundry' ? 172 : e.sprite === 'bunting' ? 106 : 104;
           if (Math.abs(dx) < w * 0.33 + 12 && top < G - 30 && c.y > G - 96) {
             if (c.zoom > 0) { e.sprite2 = e.sprite; this.smash(e, e.x, G - 30); } else if (c.hurt <= 0) { this.stumble(); e.swing = 1; }
           }
@@ -416,8 +486,51 @@ export class RunScene {
           }
           break;
         case 'plat':
-          if (!c.ground && c.vy > 0 && !c.fast && c.prevY <= e.y + 2 && c.y >= e.y && Math.abs(dx) < e.w / 2 + 12) { c.y = e.y; c.plat = e; this.land(); }
+          if (!c.ground && c.vy > 0 && (!c.fast || e.stone) && c.prevY <= e.y + 2 && c.y >= e.y && Math.abs(dx) < e.w / 2 + 12) { c.y = e.y; c.plat = e; this.land(); }
           break;
+        case 'bounce':
+          if (!c.ground && c.vy > 0 && c.prevY <= e.y + 2 && c.y >= e.y && Math.abs(dx) < e.w / 2 + 12) {
+            c.y = e.y; c.vy = -900; c.glide = 0.6; c.fast = false; e.boing = 0.3;
+            sfx('jump'); sfx('special');
+            this.pops.push({ words: 'boing!', x: e.x, y: e.y - 40, t: 0, size: 22, color: '#d8433b' });
+          }
+          if (e.boing > 0) e.boing -= dt;
+          break;
+        case 'roller': {
+          if (!e.live && dx < WAKE_DIST) e.live = true;
+          if (e.live) e.x -= ROLL_SPEED * dt;
+          e.drawH = 38;
+          const eTop = G - 33;
+          if (Math.abs(dx) < 28 && c.y > eTop + 3) {
+            if (c.zoom > 0) { e.sprite = 'barrel'; this.smash(e, e.x, G); } else if (stompable(eTop)) {
+              // Landing on a barrel pops it open.
+              e.sprite = 'barrel'; this.smash(e, e.x, G);
+              c.y = eTop; c.vy = c.jumpHeld ? -520 : -360; c.glide = 0.4; c.fast = false;
+            } else if (c.hurt <= 0) {
+              this.stumble(); e.gone = true;
+              this.parts.push({ sprite: 'barrel', x: e.x, y: G, vx: 160, vy: -240, g: 900, life: 0.9, h: 38, rot: 0, spin: 7, bottom: true });
+            }
+          }
+          break;
+        }
+        case 'goose': {
+          if (!e.live && dx < WAKE_DIST) { e.live = true; sfx('squeak'); }
+          if (e.away) { e.x += 80 * dt; e.y -= 260 * dt; if (e.y < -60) e.gone = true; break; }
+          if (e.live) e.x -= GOOSE_SPEED * dt;
+          if (Math.abs(dx) < 30) {
+            const wingTop = e.y - 16;
+            if (c.zoom > 0) { e.away = true; this.give(2, e.x, e.y); } else if (c.vy > 0 && c.prevY <= wingTop + 9 && c.y > wingTop - 2) {
+              // Coming down on a goose: it honks off and he gets a bounce.
+              e.away = true; c.y = wingTop; c.vy = c.jumpHeld ? -560 : -420; c.glide = 0.5; c.fast = false;
+              this.give(4, e.x, e.y); sfx('stomp'); sfx('squeak');
+              this.pops.push({ words: 'HONK!', x: e.x, y: e.y - 40, t: 0, size: 20 });
+            } else if (top < e.y + 12 && c.y > e.y - 14 && c.hurt <= 0) {
+              this.stumble(); e.away = true; sfx('squeak');
+              this.pops.push({ words: 'HONK!', x: e.x, y: e.y - 40, t: 0, size: 20 });
+            }
+          }
+          break;
+        }
         case 'mound':
           if (!e.dug && c.slide && c.ground && Math.abs(dx) < 26) {
             e.dug = true; this.give(8, e.x, G - 10); sfx('dig');
@@ -512,9 +625,9 @@ export class RunScene {
     }
 
     // Far painting, drifting slowly. Street fades into park.
-    const parkMix = clamp((c.x - (L.spillX + 120)) / 700, 0, 1);
-    this.drawFar(ctx, 'bg_street', cam, 1);
-    if (parkMix > 0) this.drawFar(ctx, 'bg_park', cam, parkMix);
+    const mix = clamp((c.x - L.mixX) / 700, 0, 1);
+    this.drawFar(ctx, this.area.bgs[0], cam, 1);
+    if (mix > 0) this.drawFar(ctx, this.area.bgs[1], cam, mix);
 
     // Middle scenery, kept pale so Chowder stays the darkest thing on the page.
     ctx.globalAlpha = 0.78;
@@ -537,6 +650,26 @@ export class RunScene {
       else { ctx.save(); ctx.translate(x + tw, G - 12); ctx.scale(-1, 1); ctx.drawImage(gimg, 0, 0, tw + 1, th); ctx.restore(); }
     }
 
+    // The river, where the bank dips away.
+    for (const z of L.water) {
+      const x0 = z.x0 - cam, x1 = z.x1 - cam;
+      if (x1 < -20 || x0 > W + 20) continue;
+      const g = ctx.createLinearGradient(0, G - 6, 0, H);
+      g.addColorStop(0, '#cfe3ef'); g.addColorStop(1, '#a9c9de');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(x0 - 8, G - 8); ctx.quadraticCurveTo(x0 + 6, G + 4, x0 + 16, H); ctx.lineTo(x1 - 16, H); ctx.quadraticCurveTo(x1 - 6, G + 4, x1 + 8, G - 8); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(43,42,51,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2;
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        for (let x = x0 + 14; x <= x1 - 14; x += 8) {
+          const y = G + 6 + k * 18 + Math.sin(x * 0.05 + this.t * (2 + k) + k * 2) * 2.5;
+          if (x === x0 + 14) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+
     const vis = [];
     for (let i = this.i0; i < this.ents.length; i++) {
       const e = this.ents[i];
@@ -556,7 +689,22 @@ export class RunScene {
     for (const e of vis) {
       const x = e.x - cam;
       switch (e.type) {
-        case 'plat': draw(ctx, 'plank', x, e.y - 3, 31, { ay: 0 }); break;
+        case 'plat':
+          if (e.stone) {
+            for (let k = -1; k <= 1; k++) draw(ctx, 'stone', x + k * 62, e.y - 6 + Math.abs(k) * 2, 38, { ay: 0, flip: k === 0 });
+          } else draw(ctx, 'plank', x, e.y - 3, 31, { ay: 0 });
+          break;
+        case 'bounce':
+          draw(ctx, 'stall_awning', x, G + 1, 62, { sy: e.boing > 0 ? 1 - Math.sin((e.boing / 0.3) * Math.PI) * 0.22 : 1 });
+          break;
+        case 'roller':
+          this.shadow(ctx, x, G, 18);
+          draw(ctx, 'barrel', x, G - 19, 38, { ay: 0.5, rot: e.live ? -e.x * 0.05 : 0 });
+          break;
+        case 'goose':
+          this.shadow(ctx, x, G, 16);
+          draw(ctx, 'goose', x, e.y + Math.sin(this.t * 9 + e.x) * 4, 46, { ay: 0.5, sy: 1 + Math.sin(this.t * 18) * 0.06, rot: e.away ? 0.5 : 0, flip: !!e.away });
+          break;
         case 'puddle': draw(ctx, 'puddle', x, G + 5, 13); break;
         case 'mound': this.drawMound(ctx, e, x); break;
         case 'hurdle': {
@@ -566,7 +714,7 @@ export class RunScene {
           break;
         }
         case 'over':
-          if (e.sprite === 'laundry') draw(ctx, 'laundry', x, G, 100, { rot: e.swing ? Math.sin(this.t * 20) * 0.03 : 0 });
+          if (e.sprite === 'laundry' || e.sprite === 'bunting') draw(ctx, e.sprite, x, G, 100, { rot: e.swing ? Math.sin(this.t * 20) * 0.03 : 0 });
           else draw(ctx, 'branch', x, G - 30, 54, { flip: true });
           break;
         case 'treat':
@@ -599,6 +747,25 @@ export class RunScene {
       if (t.t <= 0) continue;
       const k = easeOut(t.t);
       draw(ctx, t.kind, lerp(t.sx, t.tx, k) - cam, lerp(t.sy, t.ty, k) - Math.sin(k * Math.PI) * 70, 17, { ay: 0.5, rot: t.rot * k });
+    }
+
+    // Area 2: the scent he is following, curling away along the path.
+    if (this.area.id === 2 && this.thief.hidden && (this.state === 'run' || this.state === 'sniff')) {
+      ctx.strokeStyle = 'rgba(120,170,90,0.5)'; ctx.lineWidth = 2.5;
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath();
+        const from = c.x - cam + 44;
+        for (let x = from; x < W + 10; x += 9) {
+          const y = G - 30 - i * 9 + Math.sin(x * 0.03 + cam * 0.03 - this.t * 4 + i * 1.7) * 6;
+          if (x === from) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+    // Dusk gathers on the way to the oak (kept light, for a black dog).
+    if (this.area.id === 2 && this.spilled) {
+      ctx.fillStyle = `rgba(110,96,170,${0.13 * clamp((c.x - L.spillX) / 1500, 0, 1)})`;
+      ctx.fillRect(0, 0, W, H);
     }
 
     this.drawThief(ctx, cam);
@@ -680,7 +847,12 @@ export class RunScene {
 
   drawThief(ctx, cam) {
     const th = this.thief, x = th.x - cam;
-    if (x > view.W + 120 || x < -120) return;
+    if (th.hidden || x > view.W + 120 || x < -120) return;
+    if (th.mode === 'front') {
+      this.shadow(ctx, x, G, 34);
+      draw(ctx, 'boss_arms', x, G + Math.sin(th.t * 6) * 1.5, 118 * easeOut(clamp(th.t / 0.3, 0, 1)), { rot: Math.sin(th.t * 5) * 0.03 });
+      return;
+    }
     const t = th.t;
     if (th.mode !== 'climb') this.shadow(ctx, x, G, 30);
     if (th.mode === 'climb') {
@@ -728,7 +900,11 @@ export class RunScene {
     const blink = c.hurt > 0 && Math.floor(c.hurt * 14) % 2 === 0;
     if (blink) opts.alpha = 0.45;
     const stopped = (this.state === 'spill' || this.state === 'alley') && !this.skid;
-    if (stopped) name = this.state === 'alley' && this.stateT > 2.0 ? 'bark' : 'stand';
+    if (this.state === 'sniff') {
+      draw(ctx, 'sniff', x + Math.sin(this.t * 9) * 2, G, hOf('sniff'));
+      return;
+    }
+    if (stopped) name = this.state === 'alley' && this.stateT > 2.0 ? 'bark' : this.area.id === 2 && this.state === 'spill' ? 'sniff' : 'stand';
     else if (c.hurt > 0.95) name = 'stumble';
     else if (c.slide) name = 'slide';
     else if (!c.ground) {
@@ -739,7 +915,11 @@ export class RunScene {
       for (let i = 3; i >= 1; i--) draw(ctx, name, x - i * 22, c.y, hOf(name), { alpha: 0.16 });
     }
     const h = name === 'stand' ? 72 : hOf(name);
-    draw(ctx, name, x + (name.startsWith('run') ? 4 : 0), c.y + (name === 'slide' ? 2 : 0), h, opts);
+    draw(ctx, name, x + (name.startsWith('run') ? 4 : 0), c.y + (name === 'slide' ? 2 : 0) + (c.wet ? 9 : 0), h, opts);
+    if (c.wet) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(x, G + 6, 30 + Math.sin(this.t * 10) * 4, 5, 0, 0, 6.3); ctx.stroke();
+    }
     if (c.gear && !c.slide) draw(ctx, 'blaster', x - 8, c.y - (c.ground ? 50 : 46), 16, { ay: 0.5 });
   }
 

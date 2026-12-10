@@ -20,8 +20,8 @@ const WAVES = [
 ];
 
 export class BattleScene {
-  constructor(game, dir) {
-    this.game = game; this.dir = dir;
+  constructor(game, dir, stage) {
+    this.game = game; this.dir = dir; this.stage = stage || 'battle1';
     this.rand = rng(4242);
     this.c = { x: 0, vx: 0, jump: -1, punch: -1, hitT: 0, dazed: 0, anim: 0, air: false, punched: false };
     this.ammoMax = 6 + Math.min(4, game.balls || 0);
@@ -154,7 +154,7 @@ export class BattleScene {
         this.between -= dt;
         if (this.between <= 0) {
           this.wave++;
-          if (this.wave >= WAVES.length) { this.won = 0; this.say('The squirrels scatter! But why are they guarding a bowl thief?', 4); sfx('win'); this.dir.checkpoint('end'); } else { this.waveT = 0; this.pending = WAVES[this.wave].spawns.slice(); this.say(WAVES[this.wave].say, 3.4); }
+          if (this.wave >= WAVES.length) { this.won = 0; this.say('The squirrels scatter! But why are they guarding a bowl thief?', 4); sfx('win'); this.dir.checkpoint('run3'); } else { this.waveT = 0; this.pending = WAVES[this.wave].spawns.slice(); this.say(WAVES[this.wave].say, 3.4); }
         }
       } else {
         this.waveT += dt;
@@ -163,7 +163,7 @@ export class BattleScene {
       }
     } else {
       this.won += dt;
-      if (this.won > 3.4 && !this.left) { this.left = true; this.dir.go('end'); }
+      if (this.won > 3.4 && !this.left) { this.left = true; this.dir.go('run3'); }
     }
 
     // Chowder.

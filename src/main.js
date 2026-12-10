@@ -26,7 +26,7 @@ let save = loadSave();
 const game = { treats: save.treats, balls: save.balls };
 setSound(save.sound);
 
-const STAGES = ['run1', 'match1', 'run2', 'battle1', 'end'];
+const STAGES = ['run1', 'match1', 'run2', 'battle1', 'run3', 'run4', 'match2', 'run5', 'boss', 'end'];
 
 const dir = {
   // Remember where the player is, so closing the tab never loses more than a minute.
@@ -34,7 +34,7 @@ const dir = {
     save.stage = stage; save.treats = game.treats; save.balls = game.balls;
     writeSave(save);
   },
-  openMatch() { overlay = new MatchScene(game, dir); dir.checkpoint('match1'); },
+  openMatch(board, stage) { overlay = new MatchScene(game, dir, board || 1); dir.checkpoint(stage || 'match1'); },
   closeMatch() { overlay = null; scene.afterMatch(); },
   go(stage) { start(stage); },
   restart() { save = resetSave(save); game.treats = 0; game.balls = 0; start('run1'); },
@@ -46,8 +46,8 @@ function start(stage) {
   if (stage === 'run1') { game.treats = 0; game.balls = 0; }
   if (stage === 'end') { save.finished = (save.finished || 0) + 1; }
   dir.checkpoint(stage);
-  if (stage === 'battle1') scene = new BattleScene(game, dir);
-  else if (stage === 'end') scene = new EndScene(game, dir);
+  if (stage === 'battle1') scene = new BattleScene(game, dir, stage);
+  else if (stage === 'end' || stage === 'boss') scene = new EndScene(game, dir);
   else scene = new RunScene(game, dir, stage);
 }
 

@@ -5,18 +5,40 @@
 // Specials:
 //   'rang-h' / 'rang-v'  bone-a-rang: clears its whole row / column when matched
 //   'ball'               tennis ball: swap it with a treat to fetch every treat of that kind
+//   'acorn'              a blocker: never matches, cannot be swapped; a match beside it (or a
+//                        line or bark across it) cracks it, and the second crack clears it
+//   'button'             a coat button: never matches, nothing clears it; it leaves the board
+//                        when it reaches the bottom row. b.buttonsWaiting more will drop in.
 // lock: a squirrel is sitting on the treat, so the player cannot move it.
 
 let nextId = 1;
 
-export function makeBoard(cols, rows, kinds, rand) {
-  const b = { cols, rows, kinds, cells: new Array(cols * rows).fill(null) };
+const inert = (x) => x.special === 'ball' || x.special === 'acorn' || x.special === 'button';
+const stuck = (x) => x.special === 'acorn' || x.special === 'button';
+
+// opts: { acorns: how many blockers to scatter, buttons: how many coat buttons to place, buttonRow: the row they start in }
+export function makeBoard(cols, rows, kinds, rand, opts) {
+  const b = { cols, rows, kinds, cells: new Array(cols * rows).fill(null), buttonsWaiting: 0 };
   for (let i = 0; i < b.cells.length; i++) {
     let kind;
     do { kind = Math.floor(rand() * kinds); } while (wouldMatch(b, i, kind));
     b.cells[i] = { id: nextId++, kind, special: null, lock: false };
   }
-  if (!findMove(b)) return makeBoard(cols, rows, kinds, rand);
+  const o = opts || {};
+  const used = new Set();
+  const place = (n, special, rowFrom, rowTo, extra) => {
+    for (let k = 0, tries = 0; k < n && tries < 500; tries++) {
+      const col = Math.floor(rand() * cols), row = rowFrom + Math.floor(rand() * (rowTo - rowFrom + 1));
+      const i = row * cols + col;
+      // One special per column in a pass keeps the board from clogging.
+      if (used.has(i) || [...used].some((u) => u % cols === col && Math.abs(((u / cols) | 0) - row) < 2)) continue;
+      used.add(i); k++;
+      b.cells[i] = { id: nextId++, kind: -2, special, lock: false, ...extra };
+    }
+  };
+  place(o.buttons || 0, 'button', o.buttonRow || 0, o.buttonRow || 0, {});
+  place(o.acorns || 0, 'acorn', 2, rows - 1, { hp: 2 });
+  if (findRuns(b).length || !findMove(b)) return makeBoard(cols, rows, kinds, rand, opts);
   return b;
 }
 
@@ -31,7 +53,7 @@ function wouldMatch(b, i, kind) {
 const kindAt = (b, c, r) => {
   if (c < 0 || r < 0 || c >= b.cols || r >= b.rows) return -1;
   const x = b.cells[r * b.cols + c];
-  return x && x.special !== 'ball' ? x.kind : -1;
+  return x && !inert(x) ? x.kind : -1;
 };
 
 // Every straight run of three or more: [{ cells: [index...], kind, dir }]
@@ -81,7 +103,8 @@ function swapCells(b, i, j) {
 export function validSwap(b, i, j) {
   const a = b.cells[i], c = b.cells[j];
   if (!a || !c || a.lock || c.lock || !adjacent(b, i, j)) return false;
-  if (a.special === 'ball' || c.special === 'ball') return true;
+  if (a.special === 'acorn' || c.special === 'acorn') return false;
+  if (a.special === 'ball' || c.special === 'ball') return !stuck(a) && !stuck(c);
   swapCells(b, i, j);
   const ok = findRuns(b).some((run) => run.cells.includes(i) || run.cells.includes(j));
   swapCells(b, i, j);
@@ -99,11 +122,14 @@ export function findMove(b) {
 }
 
 // Mix the treats until there are no ready-made matches and at least one move.
+// Acorns and coat buttons stay where they are.
 export function shuffle(b, rand) {
+  const free = [];
+  b.cells.forEach((c, i) => { if (c && !stuck(c)) free.push(i); });
   for (let tries = 0; tries < 200; tries++) {
-    for (let i = b.cells.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      swapCells(b, i, j);
+    for (let n = free.length - 1; n > 0; n--) {
+      const m = Math.floor(rand() * (n + 1));
+      swapCells(b, free[n], free[m]);
     }
     if (findRuns(b).length === 0 && findMove(b)) return;
   }
@@ -126,7 +152,7 @@ export function play(b, i, j, rand) {
       const other = a.special === 'ball' ? c : a;
       pending.add(ballAt);
       for (let k = 0; k < b.cells.length; k++) {
-        if (b.cells[k] && b.cells[k].special !== 'ball' && b.cells[k].kind === other.kind) pending.add(k);
+        if (b.cells[k] && !inert(b.cells[k]) && b.cells[k].kind === other.kind) pending.add(k);
       }
     }
   }
@@ -138,14 +164,51 @@ export function blast(b, indices, rand) {
   return settle(b, new Set(indices), -1, -1, rand);
 }
 
+// Treats fall down, new ones drop in from the top. Fills in step.falls and step.fresh.
+function collapse(b, step, rand) {
+  for (let col = 0; col < b.cols; col++) {
+    let write = b.rows - 1;
+    for (let row = b.rows - 1; row >= 0; row--) {
+      const k = row * b.cols + col;
+      const cell = b.cells[k];
+      if (!cell) continue;
+      const to = write * b.cols + col;
+      if (to !== k) { b.cells[to] = cell; b.cells[k] = null; step.falls.push({ id: cell.id, from: k, to }); }
+      write--;
+    }
+    const missing = write + 1;
+    for (let row = write; row >= 0; row--) {
+      let cell = { id: nextId++, kind: Math.floor(rand() * b.kinds), special: null, lock: false };
+      if (row === 0 && b.buttonsWaiting > 0) { b.buttonsWaiting--; cell = { id: nextId++, kind: -2, special: 'button', lock: false }; }
+      b.cells[row * b.cols + col] = cell;
+      step.fresh.push({ index: row * b.cols + col, cell, drop: missing });
+    }
+  }
+}
+
 function settle(b, pending, i, j, rand) {
   const steps = [];
   for (let guard = 0; guard < 50; guard++) {
     const clear = pending || new Set();
     const made = [];
+    const matched = new Set();
     if (!pending) {
       const runs = findRuns(b);
-      if (runs.length === 0) break;
+      if (runs.length === 0) {
+        // Nothing left to match: any coat button resting on the bottom row drops out.
+        const out = [];
+        for (let col = 0; col < b.cols; col++) {
+          const k = (b.rows - 1) * b.cols + col;
+          if (b.cells[k] && b.cells[k].special === 'button') out.push(k);
+        }
+        if (!out.length) break;
+        const step = { cleared: [], made: [], falls: [], fresh: [], lines: [], cracked: [], dropped: true };
+        for (const k of out) { step.cleared.push({ index: k, cell: { ...b.cells[k] } }); b.cells[k] = null; }
+        collapse(b, step, rand);
+        steps.push(step);
+        continue;
+      }
+      for (const run of runs) for (const k of run.cells) matched.add(k);
       const taken = new Set();
       for (const run of runs) {
         for (const k of run.cells) clear.add(k);
@@ -175,18 +238,36 @@ function settle(b, pending, i, j, rand) {
       grew = false;
       for (const k of [...clear]) {
         const cell = b.cells[k];
-        if (!cell || fired.has(k) || !cell.special || cell.special === 'ball') continue;
+        if (!cell || fired.has(k) || (cell.special !== 'rang-h' && cell.special !== 'rang-v')) continue;
         fired.add(k);
         const col = k % b.cols, row = (k / b.cols) | 0;
         if (cell.special === 'rang-h') for (let x = 0; x < b.cols; x++) { if (!clear.has(row * b.cols + x)) { clear.add(row * b.cols + x); grew = true; } }
         if (cell.special === 'rang-v') for (let y = 0; y < b.rows; y++) { if (!clear.has(y * b.cols + col)) { clear.add(y * b.cols + col); grew = true; } }
       }
     }
-    const step = { cleared: [], made: [], falls: [], fresh: [], lines: [...fired].map((k) => ({ index: k, special: b.cells[k].special })) };
+    const step = { cleared: [], made: [], falls: [], fresh: [], cracked: [], lines: [...fired].map((k) => ({ index: k, special: b.cells[k].special })) };
     const keep = new Map(made.map((m) => [m.index, m]));
+    // Acorns: a match next door, or anything sweeping across, cracks them once per step.
+    const hit = new Set();
+    for (const k of clear) if (b.cells[k] && b.cells[k].special === 'acorn') hit.add(k);
+    for (const k of matched) {
+      const col = k % b.cols, row = (k / b.cols) | 0;
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const c2 = col + dc, r2 = row + dr;
+        if (c2 < 0 || r2 < 0 || c2 >= b.cols || r2 >= b.rows) continue;
+        const n = r2 * b.cols + c2;
+        if (b.cells[n] && b.cells[n].special === 'acorn') hit.add(n);
+      }
+    }
+    for (const k of hit) {
+      const cell = b.cells[k];
+      cell.hp -= 1;
+      if (cell.hp > 0) { clear.delete(k); step.cracked.push({ index: k, id: cell.id }); } else clear.add(k);
+    }
     for (const k of clear) {
       const cell = b.cells[k];
       if (!cell) continue;
+      if (cell.special === 'button') continue;        // nothing clears a coat button
       step.cleared.push({ index: k, cell: { ...cell } });
       const m = keep.get(k);
       if (m && !fired.has(k)) {
@@ -197,24 +278,7 @@ function settle(b, pending, i, j, rand) {
         b.cells[k] = null;
       }
     }
-    // Treats fall down, new ones drop in from the top.
-    for (let col = 0; col < b.cols; col++) {
-      let write = b.rows - 1;
-      for (let row = b.rows - 1; row >= 0; row--) {
-        const k = row * b.cols + col;
-        const cell = b.cells[k];
-        if (!cell) continue;
-        const to = write * b.cols + col;
-        if (to !== k) { b.cells[to] = cell; b.cells[k] = null; step.falls.push({ id: cell.id, from: k, to }); }
-        write--;
-      }
-      const missing = write + 1;
-      for (let row = write; row >= 0; row--) {
-        const cell = { id: nextId++, kind: Math.floor(rand() * b.kinds), special: null, lock: false };
-        b.cells[row * b.cols + col] = cell;
-        step.fresh.push({ index: row * b.cols + col, cell, drop: missing });
-      }
-    }
+    collapse(b, step, rand);
     steps.push(step);
   }
   return steps;

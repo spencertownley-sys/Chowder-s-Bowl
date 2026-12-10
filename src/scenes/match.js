@@ -11,18 +11,31 @@ import { clamp, lerp, easeOut, easeOutBack, rng } from '../core/util.js';
 import { makeBoard, play, blast, findMove, shuffle, adjacent, validSwap } from '../core/match3.js';
 
 const COLS = 7, ROWS = 6;
-const KINDS = ['t_bone', 't_bacon', 't_cheese', 't_paw', 't_fish'];
 const CH = 0.25;
 const BARK_FULL = 18;
 
+// The two boards. Goals are either a kind of treat, cracked acorns, or coat buttons dropped out.
+// Numbers were tuned with a simulated player (see DECISIONS.md).
+const BOARDS = {
+  1: { kinds: ['t_bone', 't_bacon', 't_cheese', 't_paw', 't_fish'], moves: 16, squirrelEvery: 3,
+    goals: [{ kind: 0, need: 15 }, { kind: 1, need: 15 }],
+    intro: 'Line up 3 to rescue the treats!', done: 'Treats rescued!' },
+  2: { kinds: ['t_bone', 't_bacon', 't_cheese', 't_paw', 't_donut'], moves: 22, squirrelEvery: 4,
+    make: { acorns: 5, buttons: 2, buttonRow: 1 },
+    goals: [{ kind: 4, need: 14 }, { special: 'acorn', need: 5 }, { special: 'button', need: 2 }],
+    intro: 'Crack the acorns. Drop the coat buttons out of the bottom!', done: 'The trail is clear!' },
+};
+
 export class MatchScene {
-  constructor(game, dir) {
+  constructor(game, dir, which) {
     this.game = game; this.dir = dir;
+    const B = this.def = BOARDS[which] || BOARDS[1];
+    this.kinds = B.kinds;
     this.rand = rng((Date.now() & 0xffff) + 5);
-    this.board = makeBoard(COLS, ROWS, KINDS.length, this.rand);
-    this.goals = [{ kind: 0, need: 15, got: 0 }, { kind: 1, need: 15, got: 0 }];
+    this.board = makeBoard(COLS, ROWS, B.kinds.length, this.rand, B.make);
+    this.goals = B.goals.map((g) => ({ ...g, got: 0 }));
     this.bonus = Math.min(4, Math.floor(game.treats / 60));
-    this.moves = 16 + this.bonus;
+    this.moves = B.moves + this.bonus;
     this.used = 0;
     this.bark = 0;
     this.squirrels = [];           // { id (tile id), age, t }
@@ -100,6 +113,7 @@ export class MatchScene {
     const b = this.board;
     const a = b.cells[i], c = b.cells[j];
     if (a.lock || c.lock) { sfx('squeak'); this.note = { words: 'A squirrel is sitting on that one!', t: 0 }; return; }
+    if (a.special === 'acorn' || c.special === 'acorn') { sfx('nope'); this.note = { words: 'Acorns will not budge. Match next to one to crack it.', t: 0 }; return; }
     const ta = this.tiles.get(a.id), tc = this.tiles.get(c.id);
     const pa = this.cellXY(i), pc = this.cellXY(j);
     if (!validSwap(b, i, j)) {
@@ -132,10 +146,20 @@ export class MatchScene {
       this.sparks.push({ line: line.special, x: p.x, y: p.y, t: 0 });
     }
     let n = 0;
+    for (const c of s.cracked || []) {
+      const t = this.tiles.get(c.id);
+      if (t) { t.cracked = true; t.jolt = 1; }
+      sfx('crate');
+    }
     for (const c of s.cleared) {
       const t = this.tiles.get(c.cell.id);
       if (t) { t.dying = 0.0001; }
-      if (c.cell.special !== 'ball') {
+      if (c.cell.special === 'acorn' || c.cell.special === 'button') {
+        const goal = this.goals.find((g) => g.special === c.cell.special);
+        if (goal && goal.got < goal.need) { goal.got++; goal.pop = 1; }
+        const p = this.cellXY(c.index);
+        if (c.cell.special === 'button') { sfx('fetch'); this.pops.push({ words: 'A coat button!', x: p.x, y: p.y - 10, t: 0 }); } else { sfx('crate'); n += 2; this.pops.push({ words: 'crack!', x: p.x, y: p.y - 10, t: 0 }); }
+      } else if (c.cell.special !== 'ball') {
         n++;
         const goal = this.goals.find((g) => g.kind === c.cell.kind);
         if (goal && goal.got < goal.need) { goal.got++; goal.pop = 1; }
@@ -180,7 +204,7 @@ export class MatchScene {
         this.note = { words: `A squirrel ran off with ${lose} treats!`, t: 0 };
       }
     }
-    if (this.used % 3 === 0) this.addSquirrel();
+    if (this.used % this.def.squirrelEvery === 0) this.addSquirrel();
     if (!findMove(this.board)) {
       shuffle(this.board, this.rand);
       this.board.cells.forEach((cell, i) => { const t = this.tiles.get(cell.id); const p = this.cellXY(i); t.tx = p.x; t.ty = p.y; });
@@ -190,7 +214,7 @@ export class MatchScene {
     if (this.moves <= 0) {
       // No game over: Chowder begs, the moves come back, and it costs some treats.
       this.begT = 0;
-      const cost = Math.min(10, this.game.treats);
+      const cost = Math.min(this.game.treats, Math.max(10, Math.round(this.game.treats * 0.04)));
       this.game.treats -= cost;
       this.note = { words: `Out of moves! Chowder begs for 5 more${cost ? ' (it costs ' + cost + ' treats)' : ''}.`, t: 0 };
       sfx('bark');
@@ -233,7 +257,8 @@ export class MatchScene {
       let n = 0;
       for (let c = 0; c < COLS; c++) {
         const cell = this.board.cells[r * COLS + c];
-        if (this.goals.some((g) => g.kind === cell.kind && g.got < g.need) && cell.special !== 'ball') n++;
+        if (cell.special === 'ball' || cell.special === 'button') continue;
+        if (this.goals.some((g) => g.got < g.need && (cell.special === 'acorn' ? g.special === 'acorn' : g.kind === cell.kind))) n++;
       }
       if (n > best) { best = n; bestRow = r; }
     }
@@ -274,6 +299,7 @@ export class MatchScene {
       const k = Math.min(1, dt * 16);
       t.x = lerp(t.x, t.tx, k); t.y = lerp(t.y, t.ty, k);
       if (t.grow !== undefined && t.grow < 1) { t.grow = Math.min(1, t.grow + dt * 5); t.s = easeOutBack(t.grow); }
+      if (t.jolt > 0) t.jolt = Math.max(0, t.jolt - dt * 4);
       if (t.dying) { t.dying += dt / 0.2; if (t.dying >= 1) this.tiles.delete(t.id); }
     }
 
@@ -346,13 +372,13 @@ export class MatchScene {
 
     treatCounter(ctx, this.game.treats, this.counterPop);
     pauseButton(ctx);
-    if (this.intro < 1 || this.t < 3.2) caption(ctx, 'Line up 3 to rescue the treats!', Math.min(1, (3.2 - this.t) * 2), 30 + view.safe.t);
+    if (this.intro < 1 || this.t < 3.6) caption(ctx, this.def.intro, Math.min(1, (3.6 - this.t) * 2), 30 + view.safe.t);
     else if (this.note) caption(ctx, this.note.words, Math.min(this.note.t * 4, (2.8 - this.note.t) * 3), 30 + view.safe.t);
     if (this.outro >= 0 && this.outro < 2.2) {
       const k = easeOutBack(clamp(this.outro / 0.4, 0, 1));
       panel(ctx, W / 2 - 150 * k, H / 2 - 44 * k, 300 * k, 88 * k, { r: 18, fill: '#fff8d8' });
       if (k > 0.9) {
-        text(ctx, 'Treats rescued!', W / 2, H / 2 - 12, { size: 30, edge: false });
+        text(ctx, this.def.done, W / 2, H / 2 - 12, { size: 30, edge: false });
         text(ctx, this.left > 0 ? `${this.left} spare move${this.left === 1 ? '' : 's'} = ${this.left} extra tennis ball${this.left === 1 ? '' : 's'}` : 'Right on the last move!', W / 2, H / 2 + 20, { size: 17, edge: false, color: '#56617a' });
       }
     }
@@ -368,7 +394,31 @@ export class MatchScene {
       draw(ctx, 't_ball', t.x, t.y, cs * 0.8 * s, { ay: 0.5, rot: Math.sin(this.t * 3) * 0.3 });
       return;
     }
-    const name = KINDS[cell.kind];
+    if (cell.special === 'acorn') {
+      const jx = t.jolt > 0 ? Math.sin(this.t * 60) * 3 * t.jolt : 0;
+      ctx.fillStyle = 'rgba(120,90,60,0.16)'; ctx.fillRect(t.x - cs / 2 + 2, t.y - cs / 2 + 2, cs - 4, cs - 4);
+      draw(ctx, 'acorn', t.x + jx, t.y, cs * 0.84 * s, { ay: 0.5 });
+      if (t.cracked) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(t.x + jx - 2, t.y - cs * 0.3); ctx.lineTo(t.x + jx + 4, t.y - cs * 0.1); ctx.lineTo(t.x + jx - 4, t.y + cs * 0.06); ctx.lineTo(t.x + jx + 3, t.y + cs * 0.28); ctx.stroke();
+      }
+      return;
+    }
+    if (cell.special === 'button') {
+      // A big brown coat button, and a nudge downward: this one has to fall out of the bottom.
+      const r = cs * 0.36 * s;
+      ctx.fillStyle = '#8a5a34'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(t.x, t.y - 2, r, 0, 6.3); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#b98a52'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(t.x, t.y - 2, r * 0.68, 0, 6.3); ctx.stroke();
+      ctx.fillStyle = INK;
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.arc(t.x + dx * r * 0.24, t.y - 2 + dy * r * 0.24, r * 0.11, 0, 6.3); ctx.fill(); }
+      const bob = Math.sin(this.t * 5) * 2;
+      ctx.fillStyle = RED;
+      ctx.beginPath(); ctx.moveTo(t.x - 6, t.y + cs * 0.3 + bob); ctx.lineTo(t.x + 6, t.y + cs * 0.3 + bob); ctx.lineTo(t.x, t.y + cs * 0.3 + 7 + bob); ctx.fill();
+      return;
+    }
+    const name = this.kinds[cell.kind];
     const f = frame(name);
     const h = Math.min(cs * 0.8, (cs * 0.86 * f[4]) / f[3]) * s;
     if (cell.special) {
@@ -387,16 +437,22 @@ export class MatchScene {
     const H = view.H, cs = this.cs;
     const lx = Math.max(70 + view.safe.l, this.bx - 86);
     // Goals and moves on a little card.
-    panel(ctx, lx - 54, this.by - 2, 108, 118, { r: 12 });
-    text(ctx, 'Rescue', lx, this.by + 14, { size: 16, edge: false, color: '#56617a' });
+    const gap = this.goals.length > 2 ? 26 : 30, cardH = 58 + this.goals.length * gap;
+    panel(ctx, lx - 54, this.by - 2, 108, cardH, { r: 12 });
+    text(ctx, this.goals.length > 2 ? 'To do' : 'Rescue', lx, this.by + 14, { size: 16, edge: false, color: '#56617a' });
     this.goals.forEach((g, i) => {
-      const y = this.by + 40 + i * 30;
-      draw(ctx, KINDS[g.kind], lx - 26, y, 20 * (1 + (g.pop || 0) * 0.3), { ay: 0.5 });
+      const y = this.by + 38 + i * gap, k = 1 + (g.pop || 0) * 0.3;
+      if (g.special === 'button') {
+        ctx.fillStyle = '#8a5a34'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(lx - 26, y, 9 * k, 0, 6.3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = INK; for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.arc(lx - 26 + dx * 2.5, y + dy * 2.5, 1.2, 0, 6.3); ctx.fill(); }
+      } else draw(ctx, g.special === 'acorn' ? 'acorn' : this.kinds[g.kind], lx - 26, y, 20 * k, { ay: 0.5 });
       const left = g.need - g.got;
       text(ctx, left > 0 ? String(left) : 'done!', lx + 16, y + 1, { size: left > 0 ? 24 : 18, edge: false, color: left > 0 ? INK : '#3d8a4e' });
     });
-    text(ctx, 'Moves', lx - 18, this.by + 100, { size: 15, edge: false, color: '#56617a' });
-    text(ctx, String(this.moves), lx + 26, this.by + 100, { size: 24, edge: false, color: this.moves <= 3 ? RED : INK });
+    const my = this.by + 42 + this.goals.length * gap;
+    text(ctx, 'Moves', lx - 18, my, { size: 15, edge: false, color: '#56617a' });
+    text(ctx, String(this.moves), lx + 26, my, { size: 24, edge: false, color: this.moves <= 3 ? RED : INK });
     // Chowder watches from the side. He begs when you run out and sniffs out a move when you stall.
     const pose = this.begT >= 0 || this.outro >= 0 ? 'beg' : this.barkFx > 0 ? 'bark' : this.hintMove ? 'sniff' : 'stand';
     const ch = pose === 'stand' ? 66 : frame(pose)[4] * CH * 0.92;

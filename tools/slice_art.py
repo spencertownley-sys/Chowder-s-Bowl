@@ -49,6 +49,12 @@ SHEETS = [
     dict(file="scenery2", atlas="scenery", scale=0.72, grow=3,
          names=[["oak", "bench", "fountain", "kiosk"], ["wall", "lamp_basket", "tulips", "bandstand"]]),
     dict(file="title", atlas="scenery", scale=0.5, grow=3, names=[["title"]]),
+    dict(file="props3", atlas="world", scale=0.55, grow=3,
+         names=[["barrel", "cart", "bunting", "stone"], ["goose", "hose", "stump", "stall_awning"]]),
+    dict(file="scenery3", atlas="scenery", scale=0.72, grow=3,
+         names=[["stall_red", "stall_flowers", "townhouse", "clocktower"], ["willow", "reeds", "boat", "bridge"]]),
+    dict(file="boss", atlas="cast", scale=0.8, grow=3,
+         names=[["boss_arms", "boss_burst", "sq_tower", "sq_boss", "coat_empty"]]),
 ]
 
 # Whole pictures: name, file, output width, patches.
@@ -59,6 +65,10 @@ PICTURES = [
     ("bg_street", "bg1", 1344, [(955, 84, 92, -190)]),
     ("bg_park", "bg2", 1344, None),
     ("arena", "arena", 1344, None),
+    ("bg_market", "bg3", 1344, None),
+    ("bg_river", "bg4", 1344, None),
+    ("arena_oak", "arena_oak", 1344, None),
+    ("garden", "garden", 1344, None),
 ]
 
 

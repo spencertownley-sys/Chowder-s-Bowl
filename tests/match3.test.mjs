@@ -63,3 +63,53 @@ test('a bone-a-rang clears its whole row', () => {
   const first = steps[0].cleared.map((c) => c.index).filter((k) => k >= 35);
   assert.equal(first.length, 7, 'whole bottom row cleared');
 });
+
+test('the second board: acorns and coat buttons are placed, and nothing matches at the start', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const b = makeBoard(7, 6, 5, rng(seed), { acorns: 6, buttons: 2 });
+    assert.equal(b.cells.filter((c) => c.special === 'acorn').length, 6);
+    assert.equal(b.cells.filter((c) => c.special === 'button').length, 2);
+    assert.ok(b.cells.slice(0, 7).filter((c) => c.special === 'button').length === 2, 'buttons start in the top row');
+    assert.equal(findRuns(b).length, 0);
+    assert.ok(findMove(b));
+  }
+});
+
+test('acorns never move by hand, crack twice, and buttons only leave at the bottom', () => {
+  const rand = rng(5);
+  const b = makeBoard(7, 6, 5, rand, { acorns: 6, buttons: 2 });
+  b.buttonsWaiting = 1;
+  let cracked = 0, acornsCleared = 0, buttonsOut = 0;
+  for (let n = 0; n < 400; n++) {
+    const all = () => {
+      const out = [];
+      for (let i = 0; i < b.cells.length; i++) {
+        if (i % b.cols < b.cols - 1 && validSwap(b, i, i + 1)) out.push([i, i + 1]);
+        if (i + b.cols < b.cells.length && validSwap(b, i, i + b.cols)) out.push([i, i + b.cols]);
+      }
+      return out;
+    };
+    let list = all();
+    if (!list.length) { shuffle(b, rand); list = all(); }
+    const mv = list[Math.floor(rand() * list.length)];
+    for (const k of mv) assert.notEqual(b.cells[k].special, 'acorn', 'an acorn was offered as a move');
+    for (const step of play(b, mv[0], mv[1], rand)) {
+      cracked += step.cracked.length;
+      for (const c of step.cleared) {
+        if (c.cell.special === 'acorn') { acornsCleared++; assert.ok(c.cell.hp <= 0); }
+        if (c.cell.special === 'button') {
+          buttonsOut++;
+          assert.ok(step.dropped, 'a button was cleared by something other than reaching the bottom');
+          assert.equal((c.index / b.cols) | 0, b.rows - 1);
+        }
+      }
+    }
+    assert.ok(b.cells.every((c) => c), 'board has a hole');
+    assert.equal(findRuns(b).length, 0);
+    const bottom = b.cells.slice((b.rows - 1) * b.cols);
+    assert.ok(!bottom.some((c) => c.special === 'button'), 'a button is still sitting on the bottom row');
+  }
+  assert.equal(acornsCleared, 6);
+  assert.equal(cracked, 6);
+  assert.equal(buttonsOut, 3);
+});

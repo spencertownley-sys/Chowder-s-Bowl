@@ -2,7 +2,7 @@
 // game shows up as soon as it is published; the saved copy is only used when
 // there is no connection. All paths are relative to wherever the game is hosted.
 
-const CACHE = 'chowders-bowl-v1';
+const CACHE = 'chowders-bowl-v2';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './src/main.js',
@@ -12,7 +12,8 @@ const CORE = [
   './src/scenes/run.js', './src/scenes/match.js', './src/scenes/battle.js', './src/scenes/end.js',
   './assets/img/atlas.json', './assets/img/chowder.webp', './assets/img/cast.webp', './assets/img/world.webp',
   './assets/img/scenery.webp', './assets/img/bg_street.webp', './assets/img/bg_park.webp',
-  './assets/img/arena.webp', './assets/img/ground.webp',
+  './assets/img/arena.webp', './assets/img/ground.webp', './assets/img/bg_market.webp', './assets/img/bg_river.webp',
+  './assets/img/arena_oak.webp', './assets/img/garden.webp',
   './assets/fonts/PatrickHand.woff2', './icons/icon-192.png',
 ];
 

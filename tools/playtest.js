@@ -50,6 +50,19 @@ function robot() {
     if (s.state !== 'run') { release(2); release(3); return; }
     const speedNow = s.speed * (c.zoom > 0 ? 1.6 : 1);
     let wantJump = false, wantSlide = false, holdJump = false;
+    // The river: dry land is the bank or a raft of stones.
+    const water = s.level.water || [];
+    const dry = (x) => !water.some((z) => x > z.x0 + 6 && x < z.x1 - 6)
+      || s.ents.some((e) => e.type === 'plat' && e.stone && Math.abs(e.x - x) < e.w / 2 + 6);
+    if (water.length && c.zoom <= 0) {
+      if (c.ground && !c.wet && !dry(c.x + 34)) wantJump = true;
+      if (!c.ground) {
+        // Where would he come down if he stopped floating now?
+        const fall = Math.max(0, (298 - 8) - c.y), v = Math.max(0, c.vy);
+        const tFall = (-v + Math.sqrt(v * v + 2 * 2000 * fall)) / 2000 + (c.vy < 0 ? -c.vy / 2000 + Math.sqrt(2 * (fall + (c.vy * c.vy) / 4000) / 2000) - (-v + Math.sqrt(v * v + 2 * 2000 * fall)) / 2000 : 0);
+        if (!dry(c.x + speedNow * tFall)) holdJump = true;
+      }
+    }
     for (let i = s.i0; i < s.ents.length; i++) {
       const e = s.ents[i];
       const dx = e.x - c.x;
@@ -63,11 +76,15 @@ function robot() {
       if (e.type === 'sq' && !e.flat && !e.fled) { const lead = (speedNow + 70) * 0.56; if (dx > lead - 30 && dx < lead) wantJump = true; }
       if (e.type === 'thrower' && !e.flat) { if (dx > 30 && dx < speedNow * 0.34) wantJump = true; }
       if (e.type === 'crate') { if (dx > 60 && dx < 110 && e.y > 180) wantJump = true; }
+      if (e.type === 'roller') { const v = speedNow + (e.live ? 120 : 0); if (dx > 20 && dx < v * 0.3) wantJump = true; if (dx > -40 && dx < v * 0.3) holdJump = true; }
+      if (e.type === 'goose' && !e.away) { const v = speedNow + (e.live ? 130 : 0); if (dx > -50 && dx < v * 0.42) wantSlide = true; }
+      if (e.type === 'bounce') { if (dx > speedNow * 0.5 && dx < speedNow * 0.58) wantJump = true; if (dx > -20 && dx < speedNow * 0.6) holdJump = true; }
     }
     for (const a of s.acorns) { const dx = a.x - c.x; if (a.roll && dx > 20 && dx < (speedNow + 105) * 0.22) wantJump = true; }
     if (wantSlide && c.ground) { release(3); press(2, W * 0.2, H * 0.7); } else if (!wantSlide) release(2);
     if (wantJump && c.ground && !wantSlide) { release(3); press(3, W * 0.8, H * 0.7); } else if (held[3] && !holdJump && c.vy > -200) release(3);
     if (c.ground && held[3] && !wantJump && !holdJump) release(3);
+    if (!c.ground && holdJump && !held[3] && c.vy > 0 && !wantSlide) press(3, W * 0.8, H * 0.7);
   }
 
   function playMatch(o) {
@@ -83,9 +100,19 @@ function robot() {
       for (const j of [i + 1, i + b.cols]) {
         if (j >= b.cells.length || (j === i + 1 && i % b.cols === b.cols - 1)) continue;
         if (!m3.validSwap(b, i, j)) continue;
-        const kinds = [b.cells[i].kind, b.cells[j].kind];
+        // Try the move on a copy of the board and see what it would do for the goals.
+        const copy = structuredClone(b);
+        const rows = (bd) => bd.cells.reduce((t, c, k) => t + (c.special === 'button' ? Math.floor(k / bd.cols) : 0), 0);
+        const before = rows(copy);
         let score = Math.random();
-        for (const g of o.goals) if (g.got < g.need && kinds.includes(g.kind)) score += 2;
+        for (const st of m3.play(copy, i, j, Math.random) || []) {
+          score += (st.cracked || []).length * 2;
+          for (const c of st.cleared) {
+            const g = o.goals.find((q) => q.got < q.need && (c.cell.special === 'acorn' || c.cell.special === 'button' ? q.special === c.cell.special : q.kind === c.cell.kind && !c.cell.special));
+            if (g) score += g.special === 'button' ? 8 : g.special ? 3 : 1;
+          }
+        }
+        score += Math.max(0, rows(copy) - before) * 1.5;
         if (score > bestScore) { bestScore = score; best = [i, j]; }
       }
     }
