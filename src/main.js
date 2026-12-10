@@ -11,6 +11,7 @@ import { RunScene } from './scenes/run.js';
 import { MatchScene } from './scenes/match.js';
 import { BattleScene } from './scenes/battle.js';
 import { BossScene } from './scenes/boss.js';
+import { DefendScene } from './scenes/defend.js';
 import { EndScene } from './scenes/end.js';
 
 let scene = null, overlay = null;
@@ -37,19 +38,25 @@ const dir = {
   },
   openMatch(board, stage) { overlay = new MatchScene(game, dir, board || 1); dir.checkpoint(stage || 'match1'); },
   closeMatch() { overlay = null; scene.afterMatch(); },
-  go(stage) { start(stage); },
+  go(stage) { start(stage, true); },
   restart() { save = resetSave(save); game.treats = 0; game.balls = 0; start('run1'); },
 };
 
-function start(stage) {
+function start(stage, arrived) {
   if (!STAGES.includes(stage)) stage = 'run1';
   overlay = null;
   if (stage === 'run1') { game.treats = 0; game.balls = 0; }
-  if (stage === 'end') { save.finished = (save.finished || 0) + 1; }
+  if (stage === 'end') {
+    // Only a real arrival counts as finishing: reopening the game on the last page does not.
+    const best = (save.best && save.best.treats) || 0;
+    game.bestBefore = arrived ? best : 0;
+    if (arrived) { save.finished = (save.finished || 0) + 1; save.best = { treats: Math.max(best, game.treats) }; }
+  }
   dir.checkpoint(stage);
   if (stage === 'battle1') scene = new BattleScene(game, dir, stage);
   else if (stage === 'boss') scene = new BossScene(game, dir);
-  else if (stage === 'end' || stage === 'defend') scene = new EndScene(game, dir);
+  else if (stage === 'defend') scene = new DefendScene(game, dir);
+  else if (stage === 'end') scene = new EndScene(game, dir);
   else scene = new RunScene(game, dir, stage);
 }
 

@@ -10,7 +10,7 @@ const CORE = [
   './src/core/audio.js', './src/core/save.js', './src/core/ui.js', './src/core/match3.js',
   './src/data/level.js',
   './src/scenes/run.js', './src/scenes/match.js', './src/scenes/battle.js',
-  './src/scenes/boss.js', './src/scenes/end.js',
+  './src/scenes/boss.js', './src/scenes/defend.js', './src/scenes/end.js',
   './assets/img/atlas.json', './assets/img/chowder.webp', './assets/img/cast.webp', './assets/img/world.webp',
   './assets/img/scenery.webp', './assets/img/bg_street.webp', './assets/img/bg_park.webp',
   './assets/img/arena.webp', './assets/img/ground.webp', './assets/img/bg_market.webp', './assets/img/bg_river.webp',

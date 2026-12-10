@@ -2,7 +2,7 @@
 // Plays the whole game in a phone-sized landscape browser with a small robot
 // player, takes screenshots along the way, and fails on any page error.
 //
-//   node tools/playtest.js [url] [--out dir] [--stage run1] [--speed 2] [--portrait] [--until stage]
+//   node tools/playtest.js [url] [--out dir] [--stage run1] [--speed 2] [--portrait] [--until stage] [--treats n] [--plan a,b|none]
 //
 // The robot presses the same touch points a thumb would. It is a decent player,
 // not a perfect one, so the report also shows how often it stumbled.
@@ -18,6 +18,8 @@ const stage = flag('stage', '');
 const speed = Number(flag('speed', '2'));
 const until = flag('until', 'end');
 const portrait = args.includes('--portrait');
+const plan = flag('plan', '');          // tower-defence build order, or 'none' to stand and watch
+const treats = flag('treats', null);    // start a --stage test with this many treats
 
 // Runs inside the page, once per frame.
 function robot() {
@@ -146,6 +148,28 @@ function robot() {
     }
   }
 
+  // Tower defence: build on every free ring while treats allow, keep Chowder on the leader, bark at crowds.
+  const plan = (window.__plan || 'launcher,sprinkler,launcher,gnome,launcher,mine').split(',');
+  let lastBuild = 0;
+  function playDefend(s) {
+    if (s.won >= 0) { release(6); return; }
+    const now = performance.now();
+    if (plan[0] !== 'none' && now - lastBuild > 500 / (cb.speed || 1)) {
+      const want = plan[s.built % plan.length];
+      if (s.menu >= 0) {
+        const b = s.menuButtons().find((m) => m.kind === want);
+        tap(11, b.x + b.w / 2, b.y + b.h / 2); lastBuild = now;
+      } else if (s.wave >= 0) {
+        const free = s.spots.findIndex((sp) => !sp.toy);
+        if (free >= 0 && cb.game.treats >= 60) { tap(11, s.spots[free].x, s.spots[free].y); lastBuild = now; }
+      }
+    }
+    let lead = null, live = 0;
+    for (const q of s.sqs) { if (q.dead) continue; live++; if (!lead || q.d > lead.d) lead = q; }
+    if (lead && plan[0] !== 'none') { press(6, lead.x, lead.y); fire('pointermove', 6, lead.x, lead.y); }
+    if (s.barkCool <= 0 && live >= 3 && plan[0] !== 'none') tap(10, s.btnBark.x, s.btnBark.y);
+  }
+
   function frame() {
     try {
       if (cb.loaded && !cb.paused) {
@@ -154,7 +178,8 @@ function robot() {
         if (o) playMatch(o);
         else if (name === 'RunScene') playRun(s);
         else if (name === 'BattleScene' || name === 'BossScene') playBattle(s);
-        else if (name === 'EndScene' && window.__robotRestart && !endTapped && s.t > 1.5) { endTapped = true; const sp = s.spot(); tap(1, sp.x + 20, sp.y + 20); }
+        else if (name === 'DefendScene') playDefend(s);
+        else if (name === 'EndScene' && window.__robotRestart && !endTapped && s.cardT > 1.5) { endTapped = true; const sp = s.spot(); tap(1, sp.x + 20, sp.y + 20); }
       }
     } catch (err) { console.error('robot: ' + err.message); }
     requestAnimationFrame(frame);
@@ -180,6 +205,7 @@ function robot() {
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${out}/00-first-screen.png` });
   await page.evaluate((sp) => { window.__cb.speed = sp; }, speed);
+  await page.evaluate((a) => { window.__plan = a.plan; if (a.treats !== null) window.__cb.game.treats = Number(a.treats); }, { plan, treats });
   await page.evaluate(robot);
 
   const started = Date.now();
@@ -191,20 +217,20 @@ function robot() {
       const cb = window.__cb, s = cb.scene, o = cb.overlay;
       return {
         scene: s.constructor.name, state: s.state || (s.phase !== undefined ? 'part' + s.phase + (s.boss && !s.boss.dead ? '-' + s.boss.state : '') : ''), overlay: !!o, treats: cb.game.treats,
-        wave: s.wave, x: s.c ? Math.round(s.c.x) : 0, moves: o ? o.moves : null, won: o ? o.outro >= 0 : (s.won >= 0),
+        wave: s.wave, x: s.c ? Math.round(s.c.x) : 0, card: !!s.card, moves: o ? o.moves : null, won: o ? o.outro >= 0 : (s.won >= 0),
         stage: JSON.parse(localStorage.getItem('chowders-bowl-save-v1') || '{}').stage, robot: window.__robot,
       };
     });
     const key = `${st.scene}/${st.state}/${st.overlay}/${st.wave}/${st.won}`;
     const now = Date.now();
-    if (key !== lastKey || now - lastShot > 9000) {
+    if (key !== lastKey || now - lastShot > (st.scene === 'EndScene' ? 2400 : 9000)) {
       if (key !== lastKey) log.push(`${((now - started) / 1000).toFixed(1)}s  ${key}  treats=${st.treats} x=${st.x} saved=${st.stage}`);
       const label = key.replace(/[^a-zA-Z0-9]+/g, '-');
       await page.waitForTimeout(key !== lastKey ? 350 : 0);
       await page.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${label}.png` });
       lastKey = key; lastShot = Date.now();
     }
-    if (st.scene === 'EndScene' || st.stage === until) {
+    if ((st.scene === 'EndScene' && st.card) || (st.stage === until && until !== 'end')) {
       await page.waitForTimeout(1500);
       await page.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-finish.png` });
       log.push(`finished: treats=${st.treats} robot=${JSON.stringify(st.robot)}`);
